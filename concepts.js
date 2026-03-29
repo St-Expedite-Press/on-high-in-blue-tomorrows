@@ -121,10 +121,10 @@ export const mockData = {
   overview:
     "Research basis: Swiss grid systems, constructive typography, Bloomberg's fast-and-unified information logic, and a person-centered intelligence model that fuses New Orleans local context, digital twin signals, social traces, and ambient civic systems.",
   stats: [
-    { label: "Local signals", value: "31" },
-    { label: "Merged traces", value: "184" },
-    { label: "Active venues", value: "12" },
-    { label: "Twin certainty", value: "74 / 100" },
+    { label: "Atlas inputs", value: "20" },
+    { label: "Publications", value: "7" },
+    { label: "Source families", value: "4" },
+    { label: "Culture weight", value: "80%" },
   ],
   profile: {
     name: "Naomi R.",

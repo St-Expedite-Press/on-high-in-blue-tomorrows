@@ -2,65 +2,69 @@
 
 Instructions for AI coding assistants and developers working in this project.
 
-## Project Mode
+## Product Direction
 
-This project is being developed for deployment on Replit.
+This repo is no longer a multi-concept studio.
 
-Current constraints:
+- Build a single front end: `Signal Atlas`.
+- Treat it as a live local-intelligence surface, not a design gallery.
+- Privilege New Orleans local culture, neighborhood texture, live events, and local reporting over generic national or world-news framing.
+- Use the real normalized source material already gathered for the project whenever possible.
 
-- Treat Replit as the primary runtime and deployment environment.
-- Use local development only for mockups, prototypes, and fast iteration.
-- Do not assume Cloudflare Workers, Pages, or other Cloudflare runtime features are available during development.
-- Do not block feature work on DNS, subdomain, or custom-domain setup.
+## Runtime And Deployment
 
-## Deployment Assumptions
+- Replit remains the primary target runtime and deployment environment.
+- Keep the app simple to run locally and simple to run on Replit.
+- Prefer static or light-client architecture unless a real backend becomes necessary.
+- Do not introduce infrastructure that blocks quick iteration.
 
-- The app should be easy to run inside Replit with a single clear entry command.
-- Prefer conventional web app layouts that Replit handles cleanly.
-- Keep setup light: avoid unnecessary infrastructure, services, or build complexity.
-- Anything required only for production should be isolated behind environment variables or documented deployment steps.
+## Atlas Data Rules
 
-## Local Development Rules
+- The generated Atlas dataset is the source of truth for the front end.
+- Preserve and reuse:
+  - `signal-atlas-data.js`
+  - `scripts/build_signal_atlas_assets.py`
+- The map panel should remain a real New Orleans field view derived from Orleans Parish geometry, not an abstract placeholder.
+- If the UI needs extra derived views, compute them from the generated Atlas feed rather than reintroducing unrelated mock panels.
 
-- Local work should focus on mockups and functional prototypes.
-- Prefer mocked data, stub APIs, and fake services over live external dependencies.
-- Keep local startup simple and deterministic.
-- When a backend is not ready, build against local fixtures or mock endpoints instead of waiting.
+## Frontend Rules
 
-## Cloudflare And Domain Policy
+- Remove design-studio dross and any UI that exists only to compare alternate concepts.
+- The app should read as one coherent product with one visual language.
+- Keep the experience source-forward:
+  - show publication names
+  - show local reasoning
+  - show recency
+  - show place pressure
+  - show category and source-family dynamics
+- Filters belong to the live Atlas workflow, not to a concept-browser shell.
+- Map interactions should feel operational:
+  - zoom
+  - pan
+  - fullscreen inspection
 
-- Assume the custom subdomain on `stexpedite.press` will be connected after the Replit app exists.
-- Do not hard-code Cloudflare-specific infrastructure into the app unless explicitly requested.
-- If domain-related configuration is needed, keep it optional and environment-driven.
-- Treat DNS and Cloudflare setup as a separate deployment task.
+## Research And Source Handling
+
+- Favor local primary or near-primary cultural and newsroom sources already identified for this project.
+- Keep WWOZ Livewire, local Substacks, and local news central to the feed composition.
+- If new source material is added, normalize it into the same Atlas feed shape instead of hard-coding special cases into the UI.
 
 ## Secrets And Configuration
 
-- Do not rely on checked-in secret files for deployment.
+- Do not rely on checked-in secrets for deployment.
 - Use Replit Secrets for deployed credentials.
 - Keep local `.env` usage limited to development only.
-- Never copy unrelated secrets into app code, mock data, or committed config.
+- Never copy unrelated secrets into app code, sample data, or tracked config.
 
-## Build Priorities
+## Branching And Safety
 
-When making implementation decisions, optimize for:
-
-1. Fast iteration locally.
-2. Clean Replit deployment.
-3. Minimal setup burden.
-4. Easy replacement of mocks with real services later.
-5. Clear separation between app code and hosting/domain concerns.
-
-## Agent Guidance
-
-- Default to building the product itself, not infrastructure around it.
-- If a feature depends on an external service, create an interface that can be backed by mocks locally.
-- Keep instructions and scripts concise so another agent can continue the work quickly.
-- If deployment-specific files are added later, prefer Replit-first configuration over Cloudflare-first configuration.
+- When a major UI rewrite begins, preserve the last working state on a branch before removing working code.
+- Do not delete generated or scripted Atlas assets unless there is a replacement committed in the same pass.
+- Prefer small, legible scripts and deterministic build steps so another agent can regenerate the Atlas dataset quickly.
 
 ## Out Of Scope For Now
 
 - Cloudflare DNS automation
-- Cloudflare Worker-specific logic
-- Production-grade infrastructure unless explicitly requested
-- Binding the app to a final `*.stexpedite.press` subdomain before the Replit deployment exists
+- Cloudflare Worker-specific runtime logic
+- Final custom-domain binding
+- Reintroducing alternate concept themes unless explicitly requested
