@@ -58,6 +58,29 @@ python -m http.server 8000
 
 Then open **http://localhost:8000**
 
+## Deploy / Run on Replit
+This project is static files, but Replit is happiest when you bind to the provided `PORT`. This repo includes a tiny Node server (`server.js`) for that.
+
+### Option A (recommended): Import from GitHub
+1) Push this repo to GitHub (or use the existing remote).
+2) In Replit: **Create Repl → Import from GitHub** → pick the repo.
+3) Replit should detect **Node.js**.
+4) Set the **Run** command to:
+
+```bash
+npm start
+```
+
+Replit will set `PORT` automatically; the server listens on `0.0.0.0:$PORT`.
+
+### Option B: Upload files
+Create a new **Node.js** repl, upload the repo files, then run `npm start`.
+
+### Notes
+- No build step required.
+- If you regenerate `signal-atlas-data.js`, commit it (it’s the front-end source of truth).
+- Don’t check in secrets; use **Replit Secrets** if you later add credentials.
+
 ## Repo entrypoints & key files
 - `index.html` — entry
 - `app.js` — application logic + rendering

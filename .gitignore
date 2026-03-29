@@ -1,9 +1,2 @@
+node_modules/
 .env
-.venv/
-output/
-audit-*.png
-qa-*.png
-research-pass-*.png
-concept-studio.png
-tmp_map_test*/
-MEMORY.md
