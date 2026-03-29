@@ -1,224 +1,117 @@
-## What this repository is
-This repo is a **static, no-build front-end “local intelligence surface” prototype** called **“Signal Atlas / New Orleans.”** It renders a dashboard-like interface that combines:
+# Signal Atlas / New Orleans
 
-- a **place-based map** of New Orleans (stylized SVG polygons + neighborhood markers)
-- a **curated feed of “signals”** pulled from a small set of local sources (WWOZ Livewire, Substack writers, local newsrooms, culture/food publications)
-- **filters** that let you slice the feed by time window (Now/Later), topic, and source type
+Signal Atlas is a static, source-driven front end for a locality-weighted personal intelligence product. The current build is focused on New Orleans and treats the city as a live field of signals rather than a generic news feed.
 
-It’s intentionally designed to feel like an *instrument panel* (Bloomberg-ish / Swiss grid discipline), not a social “feed.”
+The app combines:
 
-## How it works (architecture)
+- a zoomable Orleans Parish map derived from TIGER geometry
+- a normalized local feed weighted toward culture, events, neighborhood texture, and local reporting
+- dynamic filters for `When`, `Topic`, and `Source`
+- a single operational interface instead of a multi-concept gallery
 
-### Runtime (browser)
-- **`index.html`**: single-page entry that mounts `#app` and loads `app.js` as an ES module.
-- **`app.js`**: all UI + state management in vanilla JS.
-  - Maintains a `state` object with filters, selected signal, focused place, and map camera (pan/zoom).
-  - Computes a filtered/sorted feed from `atlasFeed`.
-  - Renders the whole UI via template strings into `root.innerHTML`.
-  - Implements interactions:
-    - filter chips
-    - selecting a signal
-    - focusing a place from map/rows
-    - map pan/zoom (wheel + drag + double click)
-    - fullscreen toggle
-- **`styles.css`**: the visual system (dark blue field, electric yellow accent, grid overlay, Geist/Geist Mono typography, sticky map panel, terminal-ish labels).
+## Current repo state
 
-### Data (generated)
-- **`signal-atlas-data.js`**: generated module exporting:
-  - `atlasBuild` (build timestamp, counts, map source)
-  - `atlasMap` (SVG viewBox, polygon path list, marker coordinates)
-  - `atlasFeed` (normalized list of feed items)
+- `main` is the live Atlas-only branch
+- `min_working` preserves the earlier concept-studio snapshot
+- the front end is static and does not require a build step
+- Replit is the primary deployment target
 
-### Build pipeline (Python)
-- **`scripts/build_signal_atlas_assets.py`** is the key build tool.
-  - Fetches multiple sources (RSS/Atom + a custom HTML scrape for WWOZ Livewire).
-  - Normalizes items into a common schema (id/title/url/publishedAt/summary/sourceFamily/category/placeKey/etc).
-  - Infers `placeKey` using keyword aliases (`PLACE_ALIASES`) and a default per-source.
-  - Assigns `window` (live/72h/week/archive), `state`, `confidence`, and a computed `priority`.
-  - Downloads a TIGER/Line shapefile zip (Orleans Parish faces), selects the largest polygons, simplifies points, and converts them into SVG path commands.
-  - Writes everything into `signal-atlas-data.js`.
+## Runtime
 
-Notably: running `python scripts\build_signal_atlas_assets.py` will **hit the network** and regenerate `signal-atlas-data.js`.
+This project is intentionally simple:
 
-## What the product idea is (based on RESEARCH.md + UI)
-The repo is a design/engineering exploration of multiple “product shells” (Signal Atlas, Brass Ledger, Quiet Ministry, etc. referenced in `RESEARCH.md`) with **Signal Atlas** implemented here.
+- `index.html` mounts the app
+- `app.js` renders the full interface and owns state, filtering, selection, and map behavior
+- `styles.css` defines the visual system
+- `signal-atlas-data.js` is the generated data module used by the UI at runtime
+- `server.js` is a minimal Node static server for Replit and local preview
 
-The concept is: **a source-driven, locality-weighted “pressure map” of what’s happening / being reported in New Orleans**, biased toward:
+## Local preview
 
-- culture + nightlife + neighborhood writing (the “culture share” metric)
-- civic coverage as “pressure”
-- place anchors (Bywater / Frenchmen / St. Claude / Marigny / CBD / Warehouse / Riverfront / Citywide)
-
-## How to run it locally
-You can open it as static files, but the simplest is a local server (needed for ES modules in many browsers):
-
-```bash
-python -m http.server 8000
-```
-
-Then open **http://localhost:8000**
-
-## Deploy / Run on Replit
-This project is static files, but Replit is happiest when you bind to the provided `PORT`. This repo includes a tiny Node server (`server.js`) for that.
-
-### Option A (recommended): Import from GitHub
-1) Push this repo to GitHub (or use the existing remote).
-2) In Replit: **Create Repl → Import from GitHub** → pick the repo.
-3) Replit should detect **Node.js**.
-4) Set the **Run** command to:
+### Option A: use the included Node server
 
 ```bash
 npm start
 ```
 
-Replit will set `PORT` automatically; the server listens on `0.0.0.0:$PORT`.
+Then open `http://127.0.0.1:3000` unless `PORT` is already set.
 
-### Option B: Upload files
-Create a new **Node.js** repl, upload the repo files, then run `npm start`.
+### Option B: use a simple static server
 
-### Notes
-- No build step required.
-- If you regenerate `signal-atlas-data.js`, commit it (it’s the front-end source of truth).
-- Don’t check in secrets; use **Replit Secrets** if you later add credentials.
-
-## Repo entrypoints & key files
-- `index.html` — entry
-- `app.js` — application logic + rendering
-- `styles.css` — design system
-- `signal-atlas-data.js` — generated assets + feed
-- `scripts/build_signal_atlas_assets.py` — generator that fetches sources + builds map/feed
-- `RESEARCH.md` — design references and rationale
-
-## `atlasFeed` data dictionary (generated in `scripts/build_signal_atlas_assets.py`)
-Each item in `atlasFeed` is a normalized “signal” from a source.
-
-### Identity & linking
-- **`id`**: `${sourceId}-${slugified(title)}`. Used for selection (`?signal=` is supported in code, though the current `syncUrl()` only persists filters).
-- **`url`**: canonical link out to the original source.
-
-### Core content
-- **`title`**: cleaned title text.
-- **`summary`**: cleaned + truncated (~240 chars) description/summary.
-- **`publishedAt`**: ISO-8601 UTC timestamp (`Z`).
-
-### Source taxonomy
-- **`source`**: human label (“WWOZ Livewire”, “Verite News”, etc.).
-- **`sourceId`**: machine id (“wwoz-livewire”, “verite”, etc.).
-- **`sourceFamily`**: coarse source type (used by the UI filter “Source”):
-  - `livewire` (WWOZ calendar scrape)
-  - `substack`
-  - `newsroom` (local news)
-  - `magazine` (culture/food pubs)
-
-### Topic taxonomy
-- **`category`**: one of `music | nightlife | neighborhood | civic | food`.
-  - This is chosen per-source in `SOURCE_CONFIG` (not inferred per-item).
-
-### Place mapping
-- **`placeKey`**: one of the map marker keys (`bywater`, `frenchmen`, `st-claude`, `marigny`, `cbd`, `warehouse`, `riverfront`, `citywide`).
-  - Computed by `infer_place()` using keyword hits against a corpus of `(title + summary + venue + source label)` vs `PLACE_ALIASES`.
-  - Falls back to `default_place` for that source.
-- **`place`**: the marker label for the key (“Bywater”, “CBD”, …). Used in UI copy.
-
-### Time semantics: `window` + `state`
-- **`window`**: coarse freshness bucket computed from **NOW (build time)** vs item published time.
-  - `live` → within 24 hours
-  - `72h` → within 72 hours
-  - `week` → within 7 days
-  - `archive` → older
-
-- **`state`**: a label derived from `window`, used for narrative semantics:
-  - `live` → `live`
-  - `72h` → `fresh`
-  - `week` → `tracked`
-  - `archive` → `stale`
-
-Important nuance: the UI’s “When” filter is **not** these raw windows. In `app.js`:
-- `windowBucket(item)` maps `live` and `72h` → **Now**
-- `week` and `archive` → **Later**
-
-### Scoring: `confidence` and `priority`
-- **`confidence`**: a number (clamped 56–98) representing “trust/strength” of the signal, computed from:
-  - base by `sourceFamily`: `livewire 94, newsroom 88, magazine 80, substack 74`
-  - modifier by `window`: `live +2, 72h +0, week -4, archive -10`
-
-- **`priority`**: the main ordering score for the UI.
-  - Starts from the source’s configured `base_priority`.
-  - Adds a **topic bonus** (music highest):
-    - `music +8, nightlife +7, food +5, neighborhood +4, civic +2`
-  - Adds a **freshness bonus**:
-    - `live +8, 72h +4, week +0, archive -10`
-  - Clamped to at least 40.
-
-In `app.js`, after filtering, items are sorted by:
-1) focused-place boost (if you’ve focused a place)
-2) `priority` descending
-3) `publishedAt` most recent first
-
-### Local framing
-- **`whyLocal`**: a short, templated justification string derived from `sourceId`/category and the inferred place label.
-
-## Quick render/state flow diagram (`app.js`)
-Here’s the mental model of how the page operates.
-
-```text
-Browser loads index.html
-  -> app.js imports { atlasBuild, atlasFeed, atlasMap }
-  -> state initialized
-       - filters from URL params (window/category/family)
-       - selectedId from ?signal=
-       - focusPlace from ?place=
-       - map camera (scale/x/y)
-  -> event listeners attached (click, wheel, dblclick, pointer drag)
-  -> render()
-
-render()
-  feed = getFilteredFeed()
-        - apply filters (When/Topic/Source)
-        - sort by: focus boost -> priority -> recency
-
-  selected = selectedSignal(feed)
-        - prefer state.selectedId
-        - else prefer focusPlace
-        - else feed[0]
-
-  focusPlaceKey = derived
-        - explicit focusPlace OR selected.placeKey OR busiest place
-
-  compute aggregates
-        - placePressureRows (counts by placeKey)
-        - familyRows (counts by sourceFamily)
-        - sourceRows (counts by source)
-        - cultureWeight (% in culture categories)
-
-  root.innerHTML = big template
-        - header metrics
-        - filter chips w/ counts (getFilterOptionCount)
-        - map panel (renderMap)
-            - markers with counts
-            - optional route lines to top 3 areas
-            - toolbar + footer lists
-        - sections (sectionData)
-        - selected story panel
-        - stream list
-        - source mix panel
-
-  applyMapTransform()
-        - sets CSS transform on .atlas-map-canvas
+```bash
+python -m http.server 4173
 ```
 
-### Interaction handlers (high level)
-- **Click routing** (`handleRootClick`) uses `closest()` + `data-*` attributes:
-  - filter chip → update `state.filters`, clear selection/focus, `syncUrl()`, `render()`
-  - reset filters → restore defaults, clear focus, `syncUrl()`, `render()`
-  - select signal → set `state.selectedId` + `state.focusPlace`, `render()`
-  - focus place (from map marker or row bar) → toggle `state.focusPlace`, pick a signal in that place, `render()`
-  - map buttons → zoom in/out/fit/fullscreen
+Then open `http://127.0.0.1:4173/index.html`.
 
-- **Map camera**:
-  - wheel / dblclick → adjust `state.mapScale` within min/max, then `applyMapTransform()`
-  - pointer drag → updates `state.mapX/Y` while dragging, then `applyMapTransform()`
+## Replit
 
-## Two small observations (optional, but useful)
-1) `syncUrl()` currently only persists filters, not `signal`/`place`. Yet state reads them on load. If you want deep-linking to a selected signal/place, you’d extend `syncUrl()`.
-2) `build_feed()` does `items.sort(...)` and then immediately `items = sorted(...)` with the same key; one of those is redundant.
+The repo is already set up for Replit:
+
+- `.replit` runs `npm start`
+- `package.json` starts `server.js`
+- the app serves static files and binds to `0.0.0.0:$PORT`
+
+If Replit shows an older UI after a push, restart or redeploy the workspace so it reloads the latest `main`.
+
+## Data pipeline
+
+The checked-in UI runs directly from `signal-atlas-data.js`. That file is generated by `scripts/build_signal_atlas_assets.py`.
+
+The generator:
+
+- fetches and normalizes local sources
+- builds a common signal schema
+- assigns source family, topic, recency, and locality metadata
+- maps items to named New Orleans places
+- converts Orleans Parish geometry into SVG paths for the map panel
+
+Regenerating data will hit the network and overwrite `signal-atlas-data.js`, so review and commit that output deliberately.
+
+## Constructing the event graph
+
+If you want to turn the current Atlas feed into a reusable event graph, start from the normalized records in `signal-atlas-data.js` rather than scraping the UI.
+
+- Treat each item in `atlasFeed` as the base event or signal node.
+- Create place nodes from `placeKey` and `place`, using the existing marker set in `atlasMap.markers` as the canonical locality vocabulary.
+- Create source nodes from `sourceId`, `source`, and `sourceFamily`.
+- Create lightweight taxonomy nodes for `category`, `window`, and optionally `state` if you want freshness semantics in the graph itself.
+- Add a primary edge from each event node to one place node, one source node, one source-family node, one category node, and one time-bucket node.
+- Carry `priority`, `confidence`, and `publishedAt` onto the event node or edge weights so ranking and recency survive outside the front end.
+- If you want stronger event clustering, merge or relate items with the same normalized title pattern, same day, and same `placeKey`, especially for listings-style material like WWOZ.
+- For local routing, derive place-to-place or source-to-place edges by aggregating event counts across the current feed instead of hand-authoring neighborhood relationships.
+- For map pressure, roll up visible event counts by `placeKey`; that is the same locality spine the current UI already uses.
+- Keep the graph append-only at ingestion time and derive editorial views such as `World`, `Local`, `Classifieds`, or future `Market` slices as query layers over the graph.
+
+## Source profile
+
+The current Atlas feed is intentionally biased toward local material, including:
+
+- WWOZ Livewire
+- New Orleans-area Substack writers
+- local newsrooms
+- local culture and food publications
+
+World or national framing should stay secondary unless it clearly matters to the local field.
+
+## Product rules
+
+Signal Atlas should continue to read as one coherent product:
+
+- no concept switcher
+- no compare mode
+- no bottom hero dock
+- no placeholder copy that sounds like a mood board
+
+The map and feed should stay linked. If a signal is shown prominently, its place logic should be legible in the map, filters, or related rows.
+
+## File guide
+
+- `index.html`: app shell and metadata
+- `app.js`: rendering, state, map behavior, filtering
+- `styles.css`: visual system and layout
+- `signal-atlas-data.js`: generated map and feed data
+- `server.js`: static runtime for Replit/local preview
+- `scripts/build_signal_atlas_assets.py`: generator for feed and geometry
+- `AGENTS.md`: working rules for coding agents
+- `RESEARCH.md`: visual and product research context

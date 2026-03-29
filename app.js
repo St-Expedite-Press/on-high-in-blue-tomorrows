@@ -48,6 +48,34 @@ const FILTER_GROUPS = [
   },
 ];
 
+const HERO_LENSES = [
+  {
+    key: "world",
+    label: "World",
+    note: "Citywide and civic pressure, read from New Orleans outward.",
+  },
+  {
+    key: "local",
+    label: "Local",
+    note: "Neighborhood texture, cultural motion, and local reporting in the foreground.",
+  },
+  {
+    key: "classifieds",
+    label: "Classifieds",
+    note: "What to catch, where to go, and what people are already passing around.",
+    detailTitle: "Market",
+    detailItems: ["Jobs", "Services", "Practical asks"],
+  },
+];
+
+const REACTION_TYPES = [
+  { key: "track", label: "Track" },
+  { key: "go", label: "Go" },
+  { key: "alert", label: "Heads-up" },
+  { key: "useful", label: "Useful" },
+  { key: "verify", label: "Verify" },
+];
+
 const SOURCE_NOTES = {
   livewire: "WWOZ is the fastest read on what's live tonight.",
   substack: "Independent local writers add neighborhood texture and scene memory.",
@@ -57,7 +85,10 @@ const SOURCE_NOTES = {
 
 const MAP_BASE_SCALE = 0.84;
 const MAP_MIN_SCALE = 0.45;
-const MAP_MAX_SCALE = 5.6;
+const MAP_MAX_SCALE = 3.2;
+const MAP_BUTTON_STEP = 1.1;
+const MAP_WHEEL_STEP = 0.045;
+const MAP_DOUBLE_CLICK_STEP = 1.12;
 const CULTURE_CATEGORIES = new Set(["music", "nightlife", "neighborhood", "food"]);
 const BUILD_TIME = new Date(atlasBuild.generatedAt);
 const params = new URLSearchParams(window.location.search);
@@ -74,6 +105,7 @@ const buildStampFormatter = new Intl.DateTimeFormat("en-US", {
 const longDateFormatter = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
 
 const state = {
+  lens: readLens(),
   filters: {
     window: readFilter("window"),
     category: readFilter("category"),
@@ -81,6 +113,7 @@ const state = {
   },
   selectedId: params.get("signal") || "",
   focusPlace: params.get("place") || "",
+  reactions: {},
   mapScale: MAP_BASE_SCALE,
   mapX: 0,
   mapY: 0,
@@ -102,8 +135,17 @@ function readFilter(key) {
   return group && group.options.includes(value) ? value : "all";
 }
 
+function readLens() {
+  const value = params.get("lens");
+  return HERO_LENSES.some((lens) => lens.key === value) ? value : "local";
+}
+
 function windowBucket(item) {
   return item.window === "live" || item.window === "72h" ? "now" : "later";
+}
+
+function lensByKey(key) {
+  return HERO_LENSES.find((lens) => lens.key === key) || HERO_LENSES[1];
 }
 
 function groupByKey(key) {
@@ -115,8 +157,23 @@ function labelForGroupValue(key, value) {
   return group && group.labels[value] ? group.labels[value] : value;
 }
 
+function matchesLens(item, lensKey) {
+  if (lensKey === "world") {
+    return item.category === "civic" || item.sourceFamily === "newsroom" || ["citywide", "cbd", "riverfront"].includes(item.placeKey);
+  }
+
+  if (lensKey === "classifieds") {
+    return item.sourceFamily === "livewire" || item.category === "nightlife" || item.category === "food" || windowBucket(item) === "now";
+  }
+
+  return CULTURE_CATEGORIES.has(item.category) || item.sourceFamily === "substack" || item.sourceFamily === "magazine" || ["bywater", "marigny", "frenchmen", "st-claude"].includes(item.placeKey);
+}
+
 function syncUrl() {
   const next = new URLSearchParams();
+  if (state.lens !== "local") {
+    next.set("lens", state.lens);
+  }
   FILTER_GROUPS.forEach((group) => {
     const value = state.filters[group.key];
     if (value !== "all") {
@@ -131,6 +188,7 @@ function syncUrl() {
 
 function currentFilters(overrides = {}) {
   return {
+    lens: Object.prototype.hasOwnProperty.call(overrides, "lens") ? overrides.lens : state.lens,
     window: Object.prototype.hasOwnProperty.call(overrides, "window") ? overrides.window : state.filters.window,
     category: Object.prototype.hasOwnProperty.call(overrides, "category") ? overrides.category : state.filters.category,
     family: Object.prototype.hasOwnProperty.call(overrides, "family") ? overrides.family : state.filters.family,
@@ -141,6 +199,7 @@ function getFilteredFeed(overrides = {}) {
   const filters = currentFilters(overrides);
 
   return atlasFeed
+    .filter((item) => matchesLens(item, filters.lens))
     .filter((item) =>
       FILTER_GROUPS.every((group) => {
         const value = filters[group.key];
@@ -219,8 +278,9 @@ function selectedSignal(items) {
 }
 
 function currentSliceLabel() {
+  const lens = lensByKey(state.lens);
   const labels = FILTER_GROUPS.map((group) => labelForGroupValue(group.key, state.filters[group.key])).filter((value) => value !== "All");
-  return labels.length ? labels.join(" / ") : "All local sources";
+  return [lens.label, ...labels].join(" / ");
 }
 
 function cultureShare(items) {
@@ -253,6 +313,69 @@ function buildStamp() {
   return buildStampFormatter.format(BUILD_TIME);
 }
 
+function itemSeed(value) {
+  return [...value].reduce((total, char, index) => (total + char.charCodeAt(0) * (index + 3)) % 997, 0);
+}
+
+function reactionBaseCount(item, reactionKey) {
+  const seed = itemSeed(`${item.id}:${reactionKey}`);
+
+  if (reactionKey === "track") {
+    return 3 + Math.floor(item.priority / 18) + (seed % 4);
+  }
+
+  if (reactionKey === "go") {
+    const eventBias = item.sourceFamily === "livewire" || item.category === "music" || item.category === "nightlife" || item.category === "food" ? 4 : 1;
+    const timeBias = windowBucket(item) === "now" ? 3 : 1;
+    return eventBias + timeBias + (seed % 3);
+  }
+
+  if (reactionKey === "alert") {
+    const civicBias = item.category === "civic" ? 4 : 1;
+    const sourceBias = item.sourceFamily === "newsroom" ? 3 : 1;
+    return civicBias + sourceBias + (seed % 3);
+  }
+
+  if (reactionKey === "useful") {
+    const confidenceBias = item.confidence >= 88 ? 4 : 2;
+    const writerBias = item.sourceFamily === "substack" || item.sourceFamily === "magazine" ? 2 : 0;
+    return confidenceBias + writerBias + (seed % 3);
+  }
+
+  if (reactionKey === "verify") {
+    const cautionBias = item.confidence < 85 ? 4 : 1;
+    const ageBias = windowBucket(item) === "later" ? 2 : 0;
+    return cautionBias + ageBias + (seed % 3);
+  }
+  return 1 + (seed % 3);
+}
+
+function reactionStateKey(itemId, reactionKey) {
+  return `${itemId}:${reactionKey}`;
+}
+
+function reactionCount(item, reactionKey) {
+  const active = state.reactions[reactionStateKey(item.id, reactionKey)] ? 1 : 0;
+  return reactionBaseCount(item, reactionKey) + active;
+}
+
+function renderReactionRow(item, extraClass = "") {
+  const rowClass = ["reaction-row", extraClass].filter(Boolean).join(" ");
+  return `
+    <div class="${rowClass}">
+      ${REACTION_TYPES.map((reaction) => {
+        const active = Boolean(state.reactions[reactionStateKey(item.id, reaction.key)]);
+        return `
+          <button class="reaction-chip ${active ? "is-active" : ""}" data-reaction-item="${item.id}" data-reaction-key="${reaction.key}" type="button">
+            <span>${reaction.label}</span>
+            <strong>${reactionCount(item, reaction.key)}</strong>
+          </button>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
+
 function focusPlaceLabel(placeKey) {
   return placeKey && atlasMap.markers[placeKey] ? atlasMap.markers[placeKey].label : "New Orleans";
 }
@@ -272,39 +395,108 @@ function linkedPlaceData(items, focusPlaceKey) {
 }
 
 function sectionData(items) {
-  return [
-    {
-      id: "livewire",
-      title: "Music tonight",
-      note: "WWOZ is the fastest read on what's live tonight.",
-      items: items.filter((item) => item.sourceFamily === "livewire").slice(0, 4),
-    },
-    {
-      id: "substack",
-      title: "Neighborhood writing",
-      note: "Local writers carry scene memory and street-level texture that listings miss.",
-      items: items.filter((item) => item.sourceFamily === "substack").slice(0, 4),
-    },
-    {
-      id: "newsroom",
-      title: "Local reporting",
-      note: "These stories keep the feed grounded in New Orleans civic pressure.",
-      items: items.filter((item) => item.sourceFamily === "newsroom").slice(0, 4),
-    },
-    {
-      id: "after-hours",
-      title: "Food and after dark",
-      note: "Food and nightlife show where people are drifting after work.",
-      items: items.filter((item) => item.category === "food" || item.category === "nightlife").slice(0, 4),
-    },
-  ];
+  const lensSections = {
+    world: [
+      {
+        id: "world-pressure",
+        title: "Citywide pressure",
+        note: "These are the items where New Orleans is colliding with larger systems, institutions, or region-wide attention.",
+        items: items.filter((item) => item.category === "civic" || ["citywide", "cbd", "riverfront"].includes(item.placeKey)).slice(0, 4),
+      },
+      {
+        id: "world-newsroom",
+        title: "Newsroom desk",
+        note: "Local reporting that has the strongest outward pull.",
+        items: items.filter((item) => item.sourceFamily === "newsroom").slice(0, 4),
+      },
+      {
+        id: "world-spillover",
+        title: "Cultural spillover",
+        note: "Local scenes that are still carrying citywide weight.",
+        items: items.filter((item) => item.category === "music" || item.sourceFamily === "substack").slice(0, 4),
+      },
+      {
+        id: "world-read-ahead",
+        title: "Read ahead",
+        note: "Signals that matter more over the next few days than the next few hours.",
+        items: items.filter((item) => windowBucket(item) === "later").slice(0, 4),
+      },
+    ],
+    classifieds: [
+      {
+        id: "classifieds-tonight",
+        title: "Tonight",
+        note: "Listings and live signals with immediate value.",
+        items: items.filter((item) => item.sourceFamily === "livewire" || windowBucket(item) === "now").slice(0, 4),
+      },
+      {
+        id: "classifieds-food",
+        title: "Food and drinks",
+        note: "Places, openings, and after-work drift.",
+        items: items.filter((item) => item.category === "food" || item.category === "nightlife").slice(0, 4),
+      },
+      {
+        id: "classifieds-forward",
+        title: "Worth forwarding",
+        note: "Items that already read like a message you would send to a friend.",
+        items: items.filter((item) => item.sourceFamily === "substack" || item.category === "music").slice(0, 4),
+      },
+      {
+        id: "classifieds-week",
+        title: "Later this week",
+        note: "Signals to keep around even if you are not acting on them tonight.",
+        items: items.filter((item) => windowBucket(item) === "later").slice(0, 4),
+      },
+    ],
+    local: [
+      {
+        id: "local-music",
+        title: "Music tonight",
+        note: "WWOZ is still the fastest read on what is live tonight.",
+        items: items.filter((item) => item.sourceFamily === "livewire").slice(0, 4),
+      },
+      {
+        id: "local-writing",
+        title: "Neighborhood writing",
+        note: "Local writers carry scene memory and block-level texture that listings miss.",
+        items: items.filter((item) => item.sourceFamily === "substack").slice(0, 4),
+      },
+      {
+        id: "local-reporting",
+        title: "Local reporting",
+        note: "These stories keep the feed grounded in New Orleans civic pressure.",
+        items: items.filter((item) => item.sourceFamily === "newsroom").slice(0, 4),
+      },
+      {
+        id: "local-after-dark",
+        title: "Food and after dark",
+        note: "Food and nightlife show where the city drifts after work.",
+        items: items.filter((item) => item.category === "food" || item.category === "nightlife").slice(0, 4),
+      },
+    ],
+  };
+
+  return lensSections[state.lens] || lensSections.local;
 }
 
 function signalTitle(items) {
   const topPlace = placeRows(items)[0];
-  return topPlace ? `${topPlace.label} is setting the pace in this view.` : "Nothing is active in this view.";
+  return topPlace ? `${topPlace.label} is setting the pace in the ${lensByKey(state.lens).label.toLowerCase()} read.` : "Nothing is active in this view.";
 }
 function handleRootClick(event) {
+  const lensButton = event.target.closest("[data-lens]");
+  if (lensButton) {
+    const nextLens = lensButton.dataset.lens;
+    if (nextLens && nextLens !== state.lens) {
+      state.lens = nextLens;
+      state.selectedId = "";
+      state.focusPlace = "";
+      syncUrl();
+      render();
+    }
+    return;
+  }
+
   const filterOption = event.target.closest("[data-filter-key]");
   if (filterOption) {
     const key = filterOption.dataset.filterKey;
@@ -325,6 +517,16 @@ function handleRootClick(event) {
     state.selectedId = "";
     state.focusPlace = "";
     syncUrl();
+    render();
+    return;
+  }
+
+  const reactionButton = event.target.closest("[data-reaction-item][data-reaction-key]");
+  if (reactionButton) {
+    const itemId = reactionButton.dataset.reactionItem;
+    const reactionKey = reactionButton.dataset.reactionKey;
+    const reactionId = reactionStateKey(itemId, reactionKey);
+    state.reactions[reactionId] = !state.reactions[reactionId];
     render();
     return;
   }
@@ -367,12 +569,12 @@ function handleRootClick(event) {
   if (mapAction) {
     const action = mapAction.dataset.mapAction;
     if (action === "zoom-in") {
-      state.mapScale = Math.min(state.mapScale * 1.18, MAP_MAX_SCALE);
+      state.mapScale = Math.min(state.mapScale * MAP_BUTTON_STEP, MAP_MAX_SCALE);
       applyMapTransform();
       return;
     }
     if (action === "zoom-out") {
-      state.mapScale = Math.max(state.mapScale / 1.18, MAP_MIN_SCALE);
+      state.mapScale = Math.max(state.mapScale / MAP_BUTTON_STEP, MAP_MIN_SCALE);
       applyMapTransform();
       return;
     }
@@ -431,7 +633,7 @@ function handleMapWheel(event) {
   }
 
   event.preventDefault();
-  const direction = event.deltaY < 0 ? 1.08 : 0.92;
+  const direction = event.deltaY < 0 ? 1 + MAP_WHEEL_STEP : 1 - MAP_WHEEL_STEP;
   state.mapScale = Math.max(MAP_MIN_SCALE, Math.min(MAP_MAX_SCALE, state.mapScale * direction));
   applyMapTransform();
 }
@@ -443,7 +645,7 @@ function handleMapDoubleClick(event) {
   }
 
   event.preventDefault();
-  state.mapScale = Math.min(state.mapScale * 1.18, MAP_MAX_SCALE);
+  state.mapScale = Math.min(state.mapScale * MAP_DOUBLE_CLICK_STEP, MAP_MAX_SCALE);
   applyMapTransform();
 }
 
@@ -472,10 +674,15 @@ function toggleMapFullscreen() {
 function applyMapTransform() {
   const canvas = root.querySelector(".atlas-map-canvas");
   const zoom = root.querySelector("[data-map-zoom]");
-  if (!canvas || !zoom) {
+  const viewport = root.querySelector("[data-map-viewport]");
+  if (!canvas || !zoom || !viewport) {
     return;
   }
 
+  const maxOffsetX = Math.max(0, (viewport.clientWidth * (state.mapScale - 1)) / 2);
+  const maxOffsetY = Math.max(0, (viewport.clientHeight * (state.mapScale - 1)) / 2);
+  state.mapX = Math.max(-maxOffsetX, Math.min(maxOffsetX, state.mapX));
+  state.mapY = Math.max(-maxOffsetY, Math.min(maxOffsetY, state.mapY));
   canvas.style.transform = `translate(${state.mapX}px, ${state.mapY}px) scale(${state.mapScale})`;
   zoom.textContent = `${Math.round(state.mapScale * 100)}%`;
 }
@@ -571,23 +778,67 @@ function renderMetricCard(label, value, note) {
   `;
 }
 
-function renderSignalCard(item, className = "signal-card", activePlaceKey = "") {
+function renderHeroBar() {
+  const activeLens = lensByKey(state.lens);
+
+  return `
+    <section class="panel panel--hero-bar">
+      <div class="hero-bar__copy">
+        <div>
+          <div class="micro-label">Read mode</div>
+          <h2>${activeLens.label}</h2>
+        </div>
+        <p>${activeLens.note}</p>
+      </div>
+      <div class="hero-bar__segments">
+        ${HERO_LENSES.map((lens) => {
+          const active = lens.key === state.lens;
+          const count = getFilteredFeed({ lens: lens.key }).length;
+          return `
+            <button class="hero-segment ${active ? "is-active" : ""}" data-lens="${lens.key}" type="button">
+              <span>${lens.label}</span>
+              <strong>${count}</strong>
+              <small>${lens.note}</small>
+              ${
+                lens.detailTitle
+                  ? `
+                    <div class="hero-segment__detail">
+                      <em>${lens.detailTitle}</em>
+                      <div class="hero-segment__detail-tags">
+                        ${lens.detailItems.map((item) => `<i>${item}</i>`).join("")}
+                      </div>
+                    </div>
+                  `
+                  : ""
+              }
+            </button>
+          `;
+        }).join("")}
+      </div>
+    </section>
+  `;
+}
+
+function renderSignalCard(item, activePlaceKey = "") {
   const linkedClass = activePlaceKey && item.placeKey === activePlaceKey ? " is-linked" : "";
   return `
-    <button class="${className}${linkedClass}" data-select-signal="${item.id}" data-place-key="${item.placeKey}" type="button">
-      <div class="signal-card__top">
-        <span>${item.source}</span>
-        <time datetime="${item.publishedAt}">${formatRelativeDate(item.publishedAt)}</time>
-      </div>
-      <strong>${item.title}</strong>
-      <p>${item.summary}</p>
-      <div class="signal-card__meta">
-        <span class="place-pill">${PLACE_CODES[item.placeKey] || "NOLA"}</span>
-        <span>${item.place}</span>
-        <span>${labelForGroupValue("window", windowBucket(item))}</span>
-        <span>${labelForGroupValue("family", item.sourceFamily)}</span>
-      </div>
-    </button>
+    <article class="signal-card${linkedClass}">
+      <button class="signal-card__button" data-select-signal="${item.id}" data-place-key="${item.placeKey}" type="button">
+        <div class="signal-card__top">
+          <span>${item.source}</span>
+          <time datetime="${item.publishedAt}">${formatRelativeDate(item.publishedAt)}</time>
+        </div>
+        <strong>${item.title}</strong>
+        <p>${item.summary}</p>
+        <div class="signal-card__meta">
+          <span class="place-pill">${PLACE_CODES[item.placeKey] || "NOLA"}</span>
+          <span>${item.place}</span>
+          <span>${labelForGroupValue("window", windowBucket(item))}</span>
+          <span>${labelForGroupValue("family", item.sourceFamily)}</span>
+        </div>
+      </button>
+      ${renderReactionRow(item)}
+    </article>
   `;
 }
 
@@ -602,7 +853,7 @@ function renderSectionPanel(section, activePlaceKey) {
         <p>${section.note}</p>
       </div>
       <div class="source-panel__list">
-        ${section.items.length ? section.items.map((item) => renderSignalCard(item, "signal-card", activePlaceKey)).join("") : `<div class="empty-state">Nothing matches this view yet.</div>`}
+        ${section.items.length ? section.items.map((item) => renderSignalCard(item, activePlaceKey)).join("") : `<div class="empty-state">Nothing matches this view yet.</div>`}
       </div>
     </article>
   `;
@@ -637,15 +888,16 @@ function renderRowBars(rows, options = {}) {
 function renderFiltersPanel(feed, focusPlaceKey, hasPinnedPlace) {
   const nowCount = feed.filter((item) => windowBucket(item) === "now").length;
   const laterCount = feed.length - nowCount;
+  const lens = lensByKey(state.lens);
 
   return `
     <section class="panel panel--filters">
       <div class="filters-head">
         <div>
-          <div class="micro-label">Filters</div>
-          <h2>Filter the feed</h2>
+          <div class="micro-label">Refine this read</div>
+          <h2>Adjust ${lens.label.toLowerCase()} without leaving the page.</h2>
         </div>
-        <p>${hasPinnedPlace ? `${focusPlaceLabel(focusPlaceKey)} is highlighted across the map and feed.` : `${focusPlaceLabel(focusPlaceKey)} is leading this view. Use Now or Later, then narrow by topic or source.`}</p>
+        <p>${hasPinnedPlace ? `${focusPlaceLabel(focusPlaceKey)} is still pinned across the map and feed.` : `${focusPlaceLabel(focusPlaceKey)} is setting the pace right now. Narrow by time, topic, or source when you need a cleaner read.`}</p>
       </div>
 
       <div class="filters-grid">
@@ -767,6 +1019,7 @@ function renderSelectedSignal(signal) {
           <strong>${buildStampFormatter.format(new Date(signal.publishedAt))}</strong>
         </div>
       </div>
+      ${renderReactionRow(signal, "reaction-row--selected")}
       <div class="selected-actions">
         <button class="inline-action" data-place-focus="${signal.placeKey}" type="button">Show ${signal.place} on the map</button>
         <a class="inline-link" href="${signal.url}" target="_blank" rel="noreferrer">Open original source</a>
@@ -774,6 +1027,32 @@ function renderSelectedSignal(signal) {
     </article>
   `;
 }
+
+function renderStreamItem(item, selected, focusPlaceKey) {
+  const active = selected && item.id === selected.id ? "is-selected" : "";
+  const focus = focusPlaceKey && item.placeKey === focusPlaceKey ? "is-focused" : "";
+
+  return `
+    <article class="stream-item ${active} ${focus}">
+      <button class="stream-item__button" data-select-signal="${item.id}" data-place-key="${item.placeKey}" type="button">
+        <div class="stream-item__top">
+          <span>${item.source}</span>
+          <time datetime="${item.publishedAt}">${formatRelativeDate(item.publishedAt)}</time>
+        </div>
+        <strong>${item.title}</strong>
+        <p>${item.whyLocal}</p>
+        <div class="stream-item__meta">
+          <span class="place-pill">${PLACE_CODES[item.placeKey] || "NOLA"}</span>
+          <span>${item.place}</span>
+          <span>${labelForGroupValue("window", windowBucket(item))}</span>
+          <span>${labelForGroupValue("family", item.sourceFamily)}</span>
+        </div>
+      </button>
+      ${renderReactionRow(item)}
+    </article>
+  `;
+}
+
 function render() {
   const feed = getFilteredFeed();
   const selected = selectedSignal(feed);
@@ -815,7 +1094,7 @@ function render() {
         </div>
       </header>
 
-      ${renderFiltersPanel(feed, focusPlaceKey, hasPinnedPlace)}
+      ${renderHeroBar()}
 
       <main class="atlas-layout">
         <div class="atlas-main-column">
@@ -874,37 +1153,14 @@ function render() {
             <div class="panel-header">
               <div>
                 <div class="micro-label">Live stream</div>
-                <h3>Latest from local sources</h3>
+                <h3>${lensByKey(state.lens).label} stream</h3>
               </div>
-              <p>${feed.length} items are visible in this view, with place, source, and local context carried through.</p>
+              <p>${feed.length} items are visible in this read, with place, source, and local context carried through.</p>
             </div>
             <div class="stream-list">
               ${
                 feed.length
-                  ? feed
-                      .map((item) => {
-                        const active = selected && item.id === selected.id ? "is-selected" : "";
-                        const focus = focusPlaceKey && item.placeKey === focusPlaceKey ? "is-focused" : "";
-                        return `
-                          <article class="stream-item ${active} ${focus}">
-                            <button class="stream-item__button" data-select-signal="${item.id}" data-place-key="${item.placeKey}" type="button">
-                              <div class="stream-item__top">
-                                <span>${item.source}</span>
-                                <time datetime="${item.publishedAt}">${formatRelativeDate(item.publishedAt)}</time>
-                              </div>
-                              <strong>${item.title}</strong>
-                              <p>${item.whyLocal}</p>
-                              <div class="stream-item__meta">
-                                <span class="place-pill">${PLACE_CODES[item.placeKey] || "NOLA"}</span>
-                                <span>${item.place}</span>
-                                <span>${labelForGroupValue("window", windowBucket(item))}</span>
-                                <span>${labelForGroupValue("family", item.sourceFamily)}</span>
-                              </div>
-                            </button>
-                          </article>
-                        `;
-                      })
-                      .join("")
+                  ? feed.map((item) => renderStreamItem(item, selected, focusPlaceKey)).join("")
                   : `<div class="empty-state">Nothing matches this view. Reset filters to bring items back.</div>`
               }
             </div>
@@ -945,6 +1201,8 @@ function render() {
           </article>
         </aside>
       </main>
+
+      ${renderFiltersPanel(feed, focusPlaceKey, hasPinnedPlace)}
     </div>
   `;
 

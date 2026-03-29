@@ -1,70 +1,74 @@
 # AGENTS.md
 
-Instructions for AI coding assistants and developers working in this project.
+Instructions for coding agents and human collaborators working in this repo.
 
-## Product Direction
+## Product baseline
 
-This repo is no longer a multi-concept studio.
+This repository is a single-product front end now. Do not treat it like a concept gallery.
 
-- Build a single front end: `Signal Atlas`.
-- Treat it as a live local-intelligence surface, not a design gallery.
-- Privilege New Orleans local culture, neighborhood texture, live events, and local reporting over generic national or world-news framing.
-- Use the real normalized source material already gathered for the project whenever possible.
+- Build and refine `Signal Atlas`
+- Keep New Orleans as the active default locality unless the user explicitly changes cities
+- Weight local culture, events, neighborhoods, and local reporting above generic national framing
+- Make the interface feel like a live instrument, not a blog, dashboard template, or speculative brand deck
 
-## Runtime And Deployment
+## What is live on `main`
 
-- Replit remains the primary target runtime and deployment environment.
-- Keep the app simple to run locally and simple to run on Replit.
-- Prefer static or light-client architecture unless a real backend becomes necessary.
-- Do not introduce infrastructure that blocks quick iteration.
+`main` should stay aligned with the current Atlas-only experience:
 
-## Atlas Data Rules
+- one map
+- one feed
+- one visual system
+- one set of filters
 
-- The generated Atlas dataset is the source of truth for the front end.
-- Preserve and reuse:
-  - `signal-atlas-data.js`
-  - `scripts/build_signal_atlas_assets.py`
-- The map panel should remain a real New Orleans field view derived from Orleans Parish geometry, not an abstract placeholder.
-- If the UI needs extra derived views, compute them from the generated Atlas feed rather than reintroducing unrelated mock panels.
+The old multi-concept shell belongs to history. The preserved branch for that stage is `min_working`.
 
-## Frontend Rules
+## UI rules
 
-- Remove design-studio dross and any UI that exists only to compare alternate concepts.
-- The app should read as one coherent product with one visual language.
-- Keep the experience source-forward:
-  - show publication names
-  - show local reasoning
-  - show recency
-  - show place pressure
-  - show category and source-family dynamics
-- Filters belong to the live Atlas workflow, not to a concept-browser shell.
-- Map interactions should feel operational:
-  - zoom
-  - pan
-  - fullscreen inspection
+- Keep copy natural and product-like
+- Remove placeholder slogans, fake strategy language, and decorative labels that do not help the user read the system
+- Keep the feed and map visibly connected
+- Preserve map zoom, pan, and fullscreen behavior
+- Keep filters in the working Atlas flow, not in a separate concept-browser control rail
+- `When` filters should support `All`, `Now`, and `Later`
 
-## Research And Source Handling
+## Data rules
 
-- Favor local primary or near-primary cultural and newsroom sources already identified for this project.
-- Keep WWOZ Livewire, local Substacks, and local news central to the feed composition.
-- If new source material is added, normalize it into the same Atlas feed shape instead of hard-coding special cases into the UI.
+- `signal-atlas-data.js` is the runtime source of truth
+- `scripts/build_signal_atlas_assets.py` is the canonical generator
+- Prefer deriving new UI views from normalized Atlas data instead of introducing detached mock content
+- Preserve locality metadata such as place mapping, source family, topic, and recency
+- If new sources are added, normalize them into the existing feed shape
 
-## Secrets And Configuration
+## Map rules
 
-- Do not rely on checked-in secrets for deployment.
-- Use Replit Secrets for deployed credentials.
-- Keep local `.env` usage limited to development only.
-- Never copy unrelated secrets into app code, sample data, or tracked config.
+- Keep the Orleans Parish geometry-based panel
+- Do not collapse the map back into an abstract blob or decorative thumbnail
+- Maintain a usable zoom range, including a meaningful zoomed-out state
+- If a feed item implies a place, the interface should make that place legible
 
-## Branching And Safety
+## Runtime and deployment
 
-- When a major UI rewrite begins, preserve the last working state on a branch before removing working code.
-- Do not delete generated or scripted Atlas assets unless there is a replacement committed in the same pass.
-- Prefer small, legible scripts and deterministic build steps so another agent can regenerate the Atlas dataset quickly.
+- Replit is the primary deployment target
+- Keep the app no-build or near-no-build unless a real constraint justifies more complexity
+- The included Node static server is the default runtime for local preview and Replit
+- Do not introduce infrastructure that slows down iteration without a clear product reason
 
-## Out Of Scope For Now
+## Docs and repo hygiene
 
-- Cloudflare DNS automation
-- Cloudflare Worker-specific runtime logic
-- Final custom-domain binding
-- Reintroducing alternate concept themes unless explicitly requested
+- Keep `README.md` synchronized with the actual product state
+- If the product shell changes materially, update `AGENTS.md` in the same pass
+- Keep local scratch notes in `MEMORY.md` only if needed, and do not commit them
+- Ignore throwaway screenshots, local archives, and browser automation artifacts
+
+## Secrets
+
+- Do not commit secrets
+- Use Replit Secrets for deployed credentials
+- Keep `.env` local
+- Do not echo private tokens into generated data, docs, or screenshots
+
+## Branching safety
+
+- Preserve a stable branch before major destructive rewrites
+- Do not delete generated assets unless replacements are committed in the same pass
+- Prefer small, legible commits over large undocumented resets
