@@ -2,73 +2,106 @@
 
 Instructions for coding agents and human collaborators working in this repo.
 
-## Product baseline
+## Platform Philosophy
 
-This repository is a single-product front end now. Do not treat it like a concept gallery.
+This platform is defined by what it enables a user to do, not what it contains. A user should be able to arrive with a question, move from orientation to evidence to action without leaving the environment, and work across knowledge, data, models, and people in one continuous surface.
 
-- Build and refine `Signal Atlas`
-- Keep New Orleans as the active default locality unless the user explicitly changes cities
-- Weight local culture, events, neighborhoods, and local reporting above generic national framing
-- Make the interface feel like a live instrument, not a blog, dashboard template, or speculative brand deck
+That continuity matters more than feature count. The product should reduce the time between asking a question and participating meaningfully in its investigation, while also shortening the distance between people working on related problems.
 
-## What is live on `main`
+## Product Mode
 
-`main` should stay aligned with the current Atlas-only experience:
+This repo is `Signal Atlas`, not a concept gallery.
 
-- one map
-- one feed
-- one visual system
-- one set of filters
+- Preserve one map, one feed, one visual system, and one coherent New Orleans-first intelligence surface.
+- Keep New Orleans as the default locality unless a task explicitly changes city scope.
+- Keep the experience technical, restrained, and product-like. Do not inflate it into a dashboard, brand deck, chat app, or multi-mode gallery.
 
-The old multi-concept shell belongs to history. The preserved branch for that stage is `min_working`.
+## Current Repo State
 
-## UI rules
+The app is still static-first and export-driven.
 
-- Keep copy natural and product-like
-- Remove placeholder slogans, fake strategy language, and decorative labels that do not help the user read the system
-- Keep the feed and map visibly connected
-- Preserve map zoom, pan, and fullscreen behavior
-- Keep filters in the working Atlas flow, not in a separate concept-browser control rail
-- `When` filters should support `All`, `Now`, and `Later`
+- `signal-atlas-data.js` is the checked-in runtime truth today.
+- `app.js` is a thin bootstrap and event-wiring layer. Keep new UI logic in focused modules under `src/ui/`.
+- `src/schema/atlas-taxonomy.js` is the current home for controlled taxonomy and schema constants.
+- `server.js` remains a lightweight static server for Replit and local preview.
+- `README.md` carries the repo diagrams in GitHub-rendered Mermaid blocks. Keep those diagrams documentation-only.
+- The current shell is worth preserving. The weakness is the flat signal substrate beneath it.
 
-## Data rules
+## V2 Direction
 
-- `signal-atlas-data.js` is the runtime source of truth
-- `scripts/build_signal_atlas_assets.py` is the canonical generator
-- Prefer deriving new UI views from normalized Atlas data instead of introducing detached mock content
-- Preserve locality metadata such as place mapping, source family, topic, and recency
-- If new sources are added, normalize them into the existing feed shape
+V2 should preserve the visible product grammar while changing the data model underneath it.
 
-## Map rules
+Target flow:
 
-- Keep the Orleans Parish geometry-based panel
-- Do not collapse the map back into an abstract blob or decorative thumbnail
-- Maintain a usable zoom range, including a meaningful zoomed-out state
-- If a feed item implies a place, the interface should make that place legible
+`source adapters -> normalized signals -> canonical events -> entities and places -> derived edges -> static export -> Atlas UI`
 
-## Runtime and deployment
+The live app may remain static-first, but the export bundle should become structurally intelligent and queryable.
 
-- Replit is the primary deployment target
-- Keep the app no-build or near-no-build unless a real constraint justifies more complexity
-- The included Node static server is the default runtime for local preview and Replit
-- Do not introduce infrastructure that slows down iteration without a clear product reason
+## First-Class Objects
 
-## Docs and repo hygiene
+V2 work should treat these as first-class objects:
 
-- Keep `README.md` synchronized with the actual product state
-- If the product shell changes materially, update `AGENTS.md` in the same pass
-- Keep local scratch notes in `MEMORY.md` only if needed, and do not commit them
-- Ignore throwaway screenshots, local archives, and browser automation artifacts
+- `Signal`: one observed source-specific item
+- `Event`: one canonical grouped happening with many signals attached
+- `Entity`: person, venue, organization, or topic
+- `Place`: one canonical locality node grounded in existing `placeKey` vocabulary
+- `Edge`: derived relationship such as `occurs_at`, `mentions`, `published_by`, or `related_to`
 
-## Secrets
+Do not introduce a graph database. Export plain objects and arrays.
 
-- Do not commit secrets
-- Use Replit Secrets for deployed credentials
-- Keep `.env` local
-- Do not echo private tokens into generated data, docs, or screenshots
+## Canonical Rules
 
-## Branching safety
+- Signals are evidence, not the final feed unit.
+- The feed should migrate from signal-first rows to event-first cards with supporting evidence beneath.
+- Geography stays canonical. Use the existing `atlasMap.markers` and `placeKey` vocabulary as the locality spine.
+- Clustering, normalization, and query behavior should be deterministic and inspectable.
+- Add a query layer before any future agent layer. Agents should call structured queries, not scrape the UI.
 
-- Preserve a stable branch before major destructive rewrites
-- Do not delete generated assets unless replacements are committed in the same pass
-- Prefer small, legible commits over large undocumented resets
+## UI Discipline
+
+- Keep the map/feed linkage explicit.
+- Preserve bottom filters, map focus behavior, and fullscreen map support.
+- Event cards should become richer, but the shell should stay simple.
+- Do not remove the Orleans Parish map or collapse it into decorative graphics.
+- Do not introduce speculative copy, decorative placeholder language, or fake product chrome.
+
+## Implementation Priorities
+
+1. Keep `app.js` thin while new UI behavior lands in focused modules.
+2. Replace the flat runtime shape with a bundle containing `signals`, `events`, `entities`, `places`, and `edges`, while keeping compatibility output during migration.
+3. Add deterministic event clustering based on normalized titles, place, time, category, and extracted entities.
+4. Add controlled entity extraction for venues, organizations, topics, and people.
+5. Change the feed from flat signals to canonical event cards with source evidence beneath.
+6. Add place-pressure summaries based on visible event counts, category mix, source mix, and urgency.
+7. Build a deterministic query layer such as `getVisibleEvents`, `getEventsByPlace`, `getRelatedEvents`, `getEntityActivity`, and `getPlacePressure`.
+8. Centralize taxonomy for categories, source families, windows, places, and entity types.
+9. Record ingestion confidence, unresolved places, unresolved entities, and clustering rationale in generated artifacts or debug logs.
+10. Keep deployment static-first and export-driven rather than turning the product into a live API platform prematurely.
+
+## Non-Goals For Now
+
+- full database-backed multi-user backend
+- freeform user posting
+- opaque recommendation systems
+- generic chatbot layers on top of weak data
+- dashboard sprawl, compare mode, or tab explosion
+- vendor-specific runtime complexity without a clear product reason
+
+## Runtime And Deployment
+
+- Replit remains the primary deployment target.
+- Keep local work simple and mock-friendly.
+- Prefer scheduled or manual export generation over building a live backend unless the product clearly requires it.
+- Use Replit Secrets for deployed credentials. Keep `.env` local.
+
+## Workflow And Safety
+
+- Work in small, legible commits.
+- Preserve a stable branch or checkpoint before destructive rewrites.
+- Update `README.md` and `AGENTS.md` together when the structure changes materially.
+- Do not delete generated assets unless replacements land in the same pass.
+- Keep generated exports and pipeline logic inspectable by humans.
+
+## Local Memory
+
+`MEMORY.md` is for local working memory only. It should stay out of Git unless the user explicitly asks otherwise.
