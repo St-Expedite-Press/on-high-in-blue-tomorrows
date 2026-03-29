@@ -72,26 +72,26 @@ The current UI still runs from `atlasFeed` and `atlasMap`, but those runtime obj
 
 ```mermaid
 flowchart LR
-    Runtime[signal-atlas-data.js runtime] --> Feed[atlasFeed[]]
-    Runtime --> Map[atlasMap.markers]
-    Taxonomy[src/schema/atlas-taxonomy.js] --> Categories[CATEGORY_TAXONOMY]
-    Taxonomy --> Sources[SOURCE_FAMILY_TAXONOMY]
-    Taxonomy --> Windows[WINDOW_TAXONOMY]
-    Taxonomy --> Places[PLACE_CODES / PLACE_KEYS]
-    Taxonomy --> Reactions[REACTION_TYPES]
-    Taxonomy --> Lenses[HERO_LENSES]
-    Taxonomy --> Config[MAP_CONFIG]
+    Runtime["signal-atlas-data.js runtime"] --> Feed["atlasFeed[]"]
+    Runtime --> Map["atlasMap.markers"]
+    Taxonomy["src/schema/atlas-taxonomy.js"] --> Categories["CATEGORY_TAXONOMY"]
+    Taxonomy --> Sources["SOURCE_FAMILY_TAXONOMY"]
+    Taxonomy --> Windows["WINDOW_TAXONOMY"]
+    Taxonomy --> Places["PLACE_CODES / PLACE_KEYS"]
+    Taxonomy --> Reactions["REACTION_TYPES"]
+    Taxonomy --> Lenses["HERO_LENSES"]
+    Taxonomy --> Config["MAP_CONFIG"]
     Feed -->|category| Categories
     Feed -->|sourceFamily| Sources
     Feed -->|window| Windows
     Feed -->|placeKey| Places
     Map -->|marker key| Places
-    UIState[src/ui/state.js] --> Filters[src/ui/filters.js]
-    UIState --> MapUI[src/ui/map.js]
+    UIState["src/ui/state.js"] --> Filters["src/ui/filters.js"]
+    UIState --> MapUI["src/ui/map.js"]
     Feed --> Filters
     Map --> MapUI
-    Filters --> Clusters[src/ui/clusters.js]
-    Filters --> Render[src/ui/render.js]
+    Filters --> Clusters["src/ui/clusters.js"]
+    Filters --> Render["src/ui/render.js"]
     Clusters --> Render
     MapUI --> Render
 ```
@@ -116,22 +116,22 @@ V2 keeps the visible shell static-first, but changes the substrate from a flat f
 
 ```mermaid
 flowchart LR
-    Raw[Raw source items] --> Normalize[Normalized signals]
-    Normalize --> Signal[Signal objects]
-    Signal --> Cluster[Canonical event clustering]
-    Signal --> Entity[Entity extraction]
-    Signal --> Place[Canonical place mapping]
-    Cluster --> Event[Event objects]
-    Event --> Edge[Derived edges]
+    Raw["Raw source items"] --> Normalize["Normalized signals"]
+    Normalize --> Signal["Signal objects"]
+    Signal --> Cluster["Canonical event clustering"]
+    Signal --> Entity["Entity extraction"]
+    Signal --> Place["Canonical place mapping"]
+    Cluster --> Event["Event objects"]
+    Event --> Edge["Derived edges"]
     Entity --> Edge
     Place --> Edge
-    Signal --> Export[Static export bundle]
+    Signal --> Export["Static export bundle"]
     Event --> Export
     Entity --> Export
     Place --> Export
     Edge --> Export
-    Export --> Query[Deterministic query layer]
-    Query --> UI[Signal Atlas UI]
+    Export --> Query["Deterministic query layer"]
+    Query --> UI["Signal Atlas UI"]
 ```
 
 ## Constructing the event graph
