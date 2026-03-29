@@ -1,0 +1,6 @@
+.env
+output/
+audit-*.png
+qa-*.png
+research-pass-*.png
+concept-studio.png
