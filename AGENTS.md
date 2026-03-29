@@ -105,3 +105,8 @@ Do not introduce a graph database. Export plain objects and arrays.
 ## Local Memory
 
 `MEMORY.md` is for local working memory only. It should stay out of Git unless the user explicitly asks otherwise.
+## Collaboration Protocol (Cline / Agents)
+- When starting any work in this repo, **read `AGENTS.md` first**, then check for a local `MEMORY.md`.
+- If `MEMORY.md` exists locally, treat it as **session context only** (never commit it; it is ignored).
+- Keep `app.js` thin; place new UI behavior in focused modules under `src/ui/`.
+- Prefer small, legible commits. Avoid broad rewrites without a checkpoint.
