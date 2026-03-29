@@ -16,6 +16,46 @@ The app combines:
 - the front end is static and does not require a build step
 - Replit is the primary deployment target
 
+## Project State
+
+This repo is currently **static-first and export-driven**:
+
+- The UI runs directly from the checked-in runtime bundle `signal-atlas-data.js`.
+- `server.js` is a minimal static server for Replit/local preview.
+- The data generator (`scripts/build_signal_atlas_assets.py`) is the only “build” step; it overwrites `signal-atlas-data.js`.
+
+Recent hygiene work:
+
+- Repo-local agent/editor artifacts are ignored (`.cline/`, `.clinerules`, `MEMORY.md`, local venv/caches).
+- A deterministic headless Playwright smoke test exists (`npm run smoke`).
+- Playwright MCP automation was validated against the local server (navigation + stable text wait + zero console warnings/errors).
+
+Known constraints:
+
+- The app is still **signal-first** at runtime (`atlasFeed` / `atlasMap`) even though V2 intends to be **event-first**.
+- Data regeneration may require network access and may produce large diffs; review/commit deliberately.
+
+## Recommendations
+
+Near-term (keep the product stable):
+
+1. **Treat `signal-atlas-data.js` as a produced artifact**
+   - Commit refreshes as isolated commits (data-only) to keep diffs reviewable.
+2. **Keep `app.js` thin**
+   - Put new UI behavior into focused modules under `src/ui/`.
+3. **Use the smoke test in CI / pre-push**
+   - `npm run smoke` is a quick regression check that the server boots and the home view renders.
+
+Next substrate steps (align with V2 direction):
+
+1. Add an export bundle shape with `signals`, `events`, `entities`, `places`, `edges` (while maintaining compatibility output during migration).
+2. Add a deterministic query layer (`getVisibleEvents`, `getEventsByPlace`, `getRelatedEvents`, `getEntityActivity`, `getPlacePressure`).
+3. Move the feed from signal rows to event cards with attached evidence.
+
+Operational notes (Windows):
+
+- Prefer running multi-step commands as separate commands (PowerShell may not support `&&`/`||` depending on host).
+
 ## Runtime
 
 This project is intentionally simple:
