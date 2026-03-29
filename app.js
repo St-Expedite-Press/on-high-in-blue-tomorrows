@@ -1,11 +1,28 @@
-import { concepts, mockData } from "./concepts.js";
-import { atlasBuild, atlasFeed, atlasMap } from "./signal-atlas-data.js";
+﻿import { atlasBuild, atlasFeed, atlasMap } from "./signal-atlas-data.js";
 
-const ATLAS_FILTER_GROUPS = [
+const PLACE_CODES = {
+  bywater: "BYW",
+  frenchmen: "FRN",
+  "st-claude": "STC",
+  marigny: "MRG",
+  cbd: "CBD",
+  warehouse: "WHS",
+  riverfront: "RVR",
+  citywide: "CTY",
+};
+
+const FILTER_GROUPS = [
   {
-    key: "atlasCategory",
+    key: "window",
+    field: "window",
+    label: "When",
+    options: ["all", "now", "later"],
+    labels: { all: "All", now: "Now", later: "Later" },
+  },
+  {
+    key: "category",
     field: "category",
-    label: "Category",
+    label: "Topic",
     options: ["all", "music", "nightlife", "neighborhood", "civic", "food"],
     labels: {
       all: "All",
@@ -17,26 +34,13 @@ const ATLAS_FILTER_GROUPS = [
     },
   },
   {
-    key: "atlasWindow",
-    field: "window",
-    label: "Timeline",
-    options: ["all", "live", "72h", "week", "archive"],
-    labels: {
-      all: "All",
-      live: "Live",
-      "72h": "72h",
-      week: "Week",
-      archive: "Archive",
-    },
-  },
-  {
-    key: "atlasFamily",
+    key: "family",
     field: "sourceFamily",
-    label: "Sources",
+    label: "Source",
     options: ["all", "livewire", "substack", "newsroom", "magazine"],
     labels: {
       all: "All",
-      livewire: "Livewire",
+      livewire: "WWOZ",
       substack: "Substack",
       newsroom: "Newsroom",
       magazine: "Magazine",
@@ -44,141 +48,118 @@ const ATLAS_FILTER_GROUPS = [
   },
 ];
 
+const SOURCE_NOTES = {
+  livewire: "WWOZ is the fastest read on what's live tonight.",
+  substack: "Independent local writers add neighborhood texture and scene memory.",
+  newsroom: "Local reporting keeps civic pressure grounded in place.",
+  magazine: "Food and culture coverage shows where the city drifts after work.",
+};
+
+const MAP_BASE_SCALE = 0.84;
+const MAP_MIN_SCALE = 0.45;
+const MAP_MAX_SCALE = 5.6;
 const CULTURE_CATEGORIES = new Set(["music", "nightlife", "neighborhood", "food"]);
-const ATLAS_BUILD_TIME = new Date(atlasBuild.generatedAt);
-const ATLAS_DAY_FORMAT = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
-const ATLAS_CLOCK_FORMAT = new Intl.DateTimeFormat("en-US", {
+const BUILD_TIME = new Date(atlasBuild.generatedAt);
+const params = new URLSearchParams(window.location.search);
+const root = document.getElementById("app");
+
+const relativeFormatter = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+const buildStampFormatter = new Intl.DateTimeFormat("en-US", {
   weekday: "short",
+  month: "short",
+  day: "numeric",
   hour: "numeric",
   minute: "2-digit",
 });
-
-const params = new URLSearchParams(window.location.search);
+const longDateFormatter = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
 
 const state = {
-  activeId: params.get("concept") || concepts[0].id,
-  compare: params.get("compare") === "1",
-  atlasCategory: readAtlasParam("atlasCategory"),
-  atlasWindow: readAtlasParam("atlasWindow"),
-  atlasFamily: readAtlasParam("atlasFamily"),
+  filters: {
+    window: readFilter("window"),
+    category: readFilter("category"),
+    family: readFilter("family"),
+  },
+  selectedId: params.get("signal") || "",
+  focusPlace: params.get("place") || "",
+  mapScale: MAP_BASE_SCALE,
+  mapX: 0,
+  mapY: 0,
+  dragging: null,
 };
 
-const root = document.getElementById("app");
-let atlasSvgIds = 0;
+root.addEventListener("click", handleRootClick);
+root.addEventListener("wheel", handleMapWheel, { passive: false });
+root.addEventListener("dblclick", handleMapDoubleClick);
+root.addEventListener("pointerdown", handlePointerDown);
+window.addEventListener("pointermove", handlePointerMove);
+window.addEventListener("pointerup", handlePointerUp);
+window.addEventListener("pointercancel", handlePointerUp);
+document.addEventListener("fullscreenchange", applyMapTransform);
 
-root.addEventListener("click", (event) => {
-  const conceptTrigger = event.target.closest("[data-concept]");
-  if (conceptTrigger) {
-    state.activeId = conceptTrigger.dataset.concept;
-    state.compare = false;
-    syncUrl();
-    render();
-    return;
-  }
-
-  const atlasTrigger = event.target.closest("[data-atlas-filter]");
-  if (!atlasTrigger) {
-    return;
-  }
-
-  const nextKey = atlasTrigger.dataset.atlasFilter;
-  const nextValue = atlasTrigger.dataset.value;
-  if (!(nextKey in state) || state[nextKey] === nextValue) {
-    return;
-  }
-
-  state[nextKey] = nextValue;
-  syncUrl();
-  render();
-});
-
-root.addEventListener("change", (event) => {
-  if (event.target.id !== "compare-toggle") {
-    return;
-  }
-  state.compare = event.target.checked;
-  syncUrl();
-  render();
-});
-
-function syncUrl() {
-  const next = new URLSearchParams();
-  next.set("concept", state.activeId);
-  if (state.compare) {
-    next.set("compare", "1");
-  }
-  ATLAS_FILTER_GROUPS.forEach((group) => {
-    if (state[group.key] !== "all") {
-      next.set(group.key, state[group.key]);
-    }
-  });
-  const nextUrl = `${window.location.pathname}?${next.toString()}`;
-  window.history.replaceState({}, "", nextUrl);
-}
-
-function activeConcept() {
-  return concepts.find((concept) => concept.id === state.activeId) || concepts[0];
-}
-
-function themeVars(palette) {
-  return Object.entries(palette)
-    .reduce((rules, [key, value]) => {
-      const kebabKey = key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
-      rules.push(`--${key}:${value}`);
-      if (kebabKey !== key) {
-        rules.push(`--${kebabKey}:${value}`);
-      }
-      return rules;
-    }, [])
-    .join(";");
-}
-
-function readAtlasParam(key) {
+function readFilter(key) {
+  const group = FILTER_GROUPS.find((item) => item.key === key);
   const value = params.get(key);
-  const group = ATLAS_FILTER_GROUPS.find((item) => item.key === key);
   return group && group.options.includes(value) ? value : "all";
 }
 
-function nextAtlasSvgId(prefix) {
-  atlasSvgIds += 1;
-  return `${prefix}-${atlasSvgIds}`;
+function windowBucket(item) {
+  return item.window === "live" || item.window === "72h" ? "now" : "later";
 }
 
-function getStudioStats() {
-  return [
-    { label: "Atlas inputs", value: String(atlasBuild.inputCount) },
-    { label: "Publications", value: String(atlasBuild.publicationCount) },
-    { label: "Source families", value: String(atlasBuild.familyCount) },
-    { label: "Culture weight", value: `${atlasBuild.cultureShare}%` },
-  ];
+function groupByKey(key) {
+  return FILTER_GROUPS.find((group) => group.key === key);
 }
 
-function matchesAtlasFilters(item, overrides = {}) {
-  const filters = {
-    atlasCategory: Object.prototype.hasOwnProperty.call(overrides, "atlasCategory") ? overrides.atlasCategory : state.atlasCategory,
-    atlasWindow: Object.prototype.hasOwnProperty.call(overrides, "atlasWindow") ? overrides.atlasWindow : state.atlasWindow,
-    atlasFamily: Object.prototype.hasOwnProperty.call(overrides, "atlasFamily") ? overrides.atlasFamily : state.atlasFamily,
+function labelForGroupValue(key, value) {
+  const group = groupByKey(key);
+  return group && group.labels[value] ? group.labels[value] : value;
+}
+
+function syncUrl() {
+  const next = new URLSearchParams();
+  FILTER_GROUPS.forEach((group) => {
+    const value = state.filters[group.key];
+    if (value !== "all") {
+      next.set(group.key, value);
+    }
+  });
+
+  const query = next.toString();
+  const nextUrl = query ? `${window.location.pathname}?${query}` : window.location.pathname;
+  window.history.replaceState({}, "", nextUrl);
+}
+
+function currentFilters(overrides = {}) {
+  return {
+    window: Object.prototype.hasOwnProperty.call(overrides, "window") ? overrides.window : state.filters.window,
+    category: Object.prototype.hasOwnProperty.call(overrides, "category") ? overrides.category : state.filters.category,
+    family: Object.prototype.hasOwnProperty.call(overrides, "family") ? overrides.family : state.filters.family,
   };
-
-  if (filters.atlasCategory !== "all" && item.category !== filters.atlasCategory) {
-    return false;
-  }
-
-  if (filters.atlasWindow !== "all" && item.window !== filters.atlasWindow) {
-    return false;
-  }
-
-  if (filters.atlasFamily !== "all" && item.sourceFamily !== filters.atlasFamily) {
-    return false;
-  }
-
-  return true;
 }
 
-function getAtlasFeed(overrides = {}) {
+function getFilteredFeed(overrides = {}) {
+  const filters = currentFilters(overrides);
+
   return atlasFeed
-    .filter((item) => matchesAtlasFilters(item, overrides))
+    .filter((item) =>
+      FILTER_GROUPS.every((group) => {
+        const value = filters[group.key];
+        if (value === "all") {
+          return true;
+        }
+        if (group.key === "window") {
+          return windowBucket(item) === value;
+        }
+        return item[group.field] === value;
+      })
+    )
     .sort((left, right) => {
+      const leftFocusBoost = state.focusPlace && left.placeKey === state.focusPlace ? 1 : 0;
+      const rightFocusBoost = state.focusPlace && right.placeKey === state.focusPlace ? 1 : 0;
+
+      if (rightFocusBoost !== leftFocusBoost) {
+        return rightFocusBoost - leftFocusBoost;
+      }
       if (right.priority !== left.priority) {
         return right.priority - left.priority;
       }
@@ -186,11 +167,13 @@ function getAtlasFeed(overrides = {}) {
     });
 }
 
-function getAtlasScopedFeed(excludedKey) {
-  return getAtlasFeed({ [excludedKey]: "all" });
+function getFilterOptionCount(group, option) {
+  const overrides = {};
+  overrides[group.key] = option;
+  return getFilteredFeed(overrides).length;
 }
 
-function getAtlasRows(items, field, labels = {}) {
+function rowsByField(items, field, labels = {}) {
   const counts = new Map();
   items.forEach((item) => {
     const value = item[field];
@@ -198,1013 +181,774 @@ function getAtlasRows(items, field, labels = {}) {
   });
 
   return [...counts.entries()]
-    .map(([value, count]) => ({
-      value,
-      count,
-      label: labels[value] || value,
-    }))
+    .map(([value, count]) => ({ value, label: labels[value] || value, count }))
     .sort((left, right) => right.count - left.count || left.label.localeCompare(right.label));
 }
 
-function getAtlasOptionCount(group, value) {
-  const scopedFeed = getAtlasScopedFeed(group.key);
-  if (value === "all") {
-    return scopedFeed.length;
-  }
-  return scopedFeed.filter((item) => item[group.field] === value).length;
+function placeRows(items) {
+  return rowsByField(
+    items,
+    "placeKey",
+    Object.keys(atlasMap.markers).reduce((acc, key) => {
+      acc[key] = atlasMap.markers[key].label;
+      return acc;
+    }, {})
+  );
 }
 
-function atlasCultureShare(items) {
+function selectedSignal(items) {
+  if (!items.length) {
+    return null;
+  }
+
+  if (state.selectedId) {
+    const selected = items.find((item) => item.id === state.selectedId);
+    if (selected) {
+      return selected;
+    }
+  }
+
+  if (state.focusPlace) {
+    const focused = items.find((item) => item.placeKey === state.focusPlace);
+    if (focused) {
+      return focused;
+    }
+  }
+
+  return items[0];
+}
+
+function currentSliceLabel() {
+  const labels = FILTER_GROUPS.map((group) => labelForGroupValue(group.key, state.filters[group.key])).filter((value) => value !== "All");
+  return labels.length ? labels.join(" / ") : "All local sources";
+}
+
+function cultureShare(items) {
   if (!items.length) {
     return 0;
   }
 
-  const localCultureCount = items.filter((item) => CULTURE_CATEGORIES.has(item.category)).length;
-  return Math.round((localCultureCount / items.length) * 100);
+  const cultureCount = items.filter((item) => CULTURE_CATEGORIES.has(item.category)).length;
+  return Math.round((cultureCount / items.length) * 100);
 }
 
-function atlasSliceLabel() {
-  const activeFilters = ATLAS_FILTER_GROUPS.map((group) => group.labels[state[group.key]]).filter((label) => label !== "All");
-  return activeFilters.length ? activeFilters.join(" / ") : "All local inputs";
+function formatRelativeDate(dateString) {
+  const target = new Date(dateString);
+  const minutes = Math.round((target - BUILD_TIME) / 60000);
+
+  if (Math.abs(minutes) < 60) {
+    return relativeFormatter.format(Math.round(minutes || 0), "minute");
+  }
+  if (Math.abs(minutes) < 24 * 60) {
+    return relativeFormatter.format(Math.round(minutes / 60), "hour");
+  }
+  if (Math.abs(minutes) < 7 * 24 * 60) {
+    return relativeFormatter.format(Math.round(minutes / (24 * 60)), "day");
+  }
+
+  return longDateFormatter.format(target);
 }
 
-function formatAtlasWhen(dateString) {
-  const time = new Date(dateString);
-  const deltaMinutes = Math.round((ATLAS_BUILD_TIME - time) / 60000);
-
-  if (deltaMinutes < -1) {
-    const futureMinutes = Math.abs(deltaMinutes);
-    if (futureMinutes < 60) {
-      return `in ${futureMinutes}m`;
-    }
-    return `in ${Math.round(futureMinutes / 60)}h`;
-  }
-
-  if (deltaMinutes < 60) {
-    return `${Math.max(deltaMinutes, 0)}m ago`;
-  }
-
-  if (deltaMinutes < 24 * 60) {
-    return `${Math.round(deltaMinutes / 60)}h ago`;
-  }
-
-  if (deltaMinutes < 7 * 24 * 60) {
-    return `${Math.round(deltaMinutes / (24 * 60))}d ago`;
-  }
-
-  return ATLAS_DAY_FORMAT.format(time);
+function buildStamp() {
+  return buildStampFormatter.format(BUILD_TIME);
 }
 
-function formatAtlasClock(dateString) {
-  return ATLAS_CLOCK_FORMAT.format(new Date(dateString));
+function focusPlaceLabel(placeKey) {
+  return placeKey && atlasMap.markers[placeKey] ? atlasMap.markers[placeKey].label : "New Orleans";
 }
 
-function atlasStateLabel(value) {
+function linkedPlaceData(items, focusPlaceKey) {
+  const rows = placeRows(items);
+  const key = focusPlaceKey || rows[0]?.value || "";
+  const label = focusPlaceLabel(key);
+  const allItems = key ? items.filter((item) => item.placeKey === key) : [];
+
   return {
-    live: "Live",
-    fresh: "Fresh",
-    tracked: "Tracked",
-    stale: "Archive",
-  }[value] || value;
+    key,
+    label,
+    count: allItems.length,
+    items: allItems.slice(0, 4),
+  };
 }
 
-function renderAtlasCountList(rows) {
-  if (!rows.length) {
-    return `<div class="atlas-empty">No signals in this slice.</div>`;
+function sectionData(items) {
+  return [
+    {
+      id: "livewire",
+      title: "Music tonight",
+      note: "WWOZ is the fastest read on what's live tonight.",
+      items: items.filter((item) => item.sourceFamily === "livewire").slice(0, 4),
+    },
+    {
+      id: "substack",
+      title: "Neighborhood writing",
+      note: "Local writers carry scene memory and street-level texture that listings miss.",
+      items: items.filter((item) => item.sourceFamily === "substack").slice(0, 4),
+    },
+    {
+      id: "newsroom",
+      title: "Local reporting",
+      note: "These stories keep the feed grounded in New Orleans civic pressure.",
+      items: items.filter((item) => item.sourceFamily === "newsroom").slice(0, 4),
+    },
+    {
+      id: "after-hours",
+      title: "Food and after dark",
+      note: "Food and nightlife show where people are drifting after work.",
+      items: items.filter((item) => item.category === "food" || item.category === "nightlife").slice(0, 4),
+    },
+  ];
+}
+
+function signalTitle(items) {
+  const topPlace = placeRows(items)[0];
+  return topPlace ? `${topPlace.label} is setting the pace in this view.` : "Nothing is active in this view.";
+}
+function handleRootClick(event) {
+  const filterOption = event.target.closest("[data-filter-key]");
+  if (filterOption) {
+    const key = filterOption.dataset.filterKey;
+    const value = filterOption.dataset.filterValue;
+    if (state.filters[key] !== value) {
+      state.filters[key] = value;
+      state.selectedId = "";
+      state.focusPlace = "";
+      syncUrl();
+      render();
+    }
+    return;
   }
 
-  const maxCount = rows[0].count;
+  const resetButton = event.target.closest("[data-reset-filters]");
+  if (resetButton) {
+    state.filters = { window: "all", category: "all", family: "all" };
+    state.selectedId = "";
+    state.focusPlace = "";
+    syncUrl();
+    render();
+    return;
+  }
+
+  const clearFocus = event.target.closest("[data-clear-focus]");
+  if (clearFocus) {
+    state.selectedId = "";
+    state.focusPlace = "";
+    render();
+    return;
+  }
+
+  const signalButton = event.target.closest("[data-select-signal]");
+  if (signalButton) {
+    state.selectedId = signalButton.dataset.selectSignal;
+    state.focusPlace = signalButton.dataset.placeKey || "";
+    render();
+    return;
+  }
+
+  const placeButton = event.target.closest("[data-place-focus]");
+  if (placeButton) {
+    const nextPlace = placeButton.dataset.placeFocus;
+    if (state.focusPlace === nextPlace) {
+      state.selectedId = "";
+      state.focusPlace = "";
+      render();
+      return;
+    }
+
+    const feed = getFilteredFeed();
+    state.focusPlace = nextPlace;
+    const placeSignal = feed.find((item) => item.placeKey === nextPlace);
+    state.selectedId = placeSignal ? placeSignal.id : "";
+    render();
+    return;
+  }
+
+  const mapAction = event.target.closest("[data-map-action]");
+  if (mapAction) {
+    const action = mapAction.dataset.mapAction;
+    if (action === "zoom-in") {
+      state.mapScale = Math.min(state.mapScale * 1.18, MAP_MAX_SCALE);
+      applyMapTransform();
+      return;
+    }
+    if (action === "zoom-out") {
+      state.mapScale = Math.max(state.mapScale / 1.18, MAP_MIN_SCALE);
+      applyMapTransform();
+      return;
+    }
+    if (action === "fit-map") {
+      resetMapCamera();
+      applyMapTransform();
+      return;
+    }
+    if (action === "toggle-fullscreen") {
+      toggleMapFullscreen();
+      return;
+    }
+  }
+}
+
+function handlePointerDown(event) {
+  const viewport = event.target.closest("[data-map-viewport]");
+  if (!viewport || event.button !== 0) {
+    return;
+  }
+
+  state.dragging = {
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    originX: state.mapX,
+    originY: state.mapY,
+  };
+
+  viewport.setPointerCapture(event.pointerId);
+}
+
+function handlePointerMove(event) {
+  if (!state.dragging || state.dragging.pointerId !== event.pointerId) {
+    return;
+  }
+
+  state.mapX = state.dragging.originX + (event.clientX - state.dragging.startX);
+  state.mapY = state.dragging.originY + (event.clientY - state.dragging.startY);
+  applyMapTransform();
+}
+
+function handlePointerUp(event) {
+  if (!state.dragging || state.dragging.pointerId !== event.pointerId) {
+    return;
+  }
+
+  state.dragging = null;
+  applyMapTransform();
+}
+
+function handleMapWheel(event) {
+  const viewport = event.target.closest("[data-map-viewport]");
+  if (!viewport) {
+    return;
+  }
+
+  event.preventDefault();
+  const direction = event.deltaY < 0 ? 1.08 : 0.92;
+  state.mapScale = Math.max(MAP_MIN_SCALE, Math.min(MAP_MAX_SCALE, state.mapScale * direction));
+  applyMapTransform();
+}
+
+function handleMapDoubleClick(event) {
+  const viewport = event.target.closest("[data-map-viewport]");
+  if (!viewport) {
+    return;
+  }
+
+  event.preventDefault();
+  state.mapScale = Math.min(state.mapScale * 1.18, MAP_MAX_SCALE);
+  applyMapTransform();
+}
+
+function resetMapCamera() {
+  state.mapScale = MAP_BASE_SCALE;
+  state.mapX = 0;
+  state.mapY = 0;
+}
+
+function toggleMapFullscreen() {
+  const panel = document.getElementById("atlas-map-panel");
+  if (!panel) {
+    return;
+  }
+
+  if (document.fullscreenElement === panel) {
+    document.exitFullscreen();
+    return;
+  }
+
+  if (panel.requestFullscreen) {
+    panel.requestFullscreen();
+  }
+}
+
+function applyMapTransform() {
+  const canvas = root.querySelector(".atlas-map-canvas");
+  const zoom = root.querySelector("[data-map-zoom]");
+  if (!canvas || !zoom) {
+    return;
+  }
+
+  canvas.style.transform = `translate(${state.mapX}px, ${state.mapY}px) scale(${state.mapScale})`;
+  zoom.textContent = `${Math.round(state.mapScale * 100)}%`;
+}
+
+function renderMap(items, focusPlaceKey) {
+  const markerCounts = new Map();
+  items.forEach((item) => {
+    markerCounts.set(item.placeKey, (markerCounts.get(item.placeKey) || 0) + 1);
+  });
+
+  const activePlaces = [...markerCounts.entries()]
+    .filter(([placeKey, count]) => count > 0 && atlasMap.markers[placeKey])
+    .sort((left, right) => right[1] - left[1]);
+
+  const anchorKey = focusPlaceKey || activePlaces[0]?.[0] || "citywide";
+  const anchor = atlasMap.markers[anchorKey] || atlasMap.markers.citywide;
+
+  const routeMarkup = focusPlaceKey
+    ? ""
+    : activePlaces
+        .filter(([placeKey]) => placeKey !== anchorKey)
+        .slice(0, 3)
+        .map(([placeKey], index) => {
+          const target = atlasMap.markers[placeKey];
+          const direction = target.x > anchor.x ? 1 : -1;
+          const controlX = (anchor.x + target.x) / 2 + direction * (30 + index * 12);
+          const controlY = Math.min(anchor.y, target.y) - (54 + index * 16);
+          return `<path d="M${anchor.x} ${anchor.y} Q${controlX} ${controlY} ${target.x} ${target.y}"></path>`;
+        })
+        .join("");
+
+  const markerMarkup = Object.keys(atlasMap.markers)
+    .map((key) => {
+      const marker = atlasMap.markers[key];
+      const count = markerCounts.get(key) || 0;
+      const active = key === focusPlaceKey;
+      const markerClass = `${count ? "is-active" : "is-idle"} ${active ? "is-focus" : ""}`.trim();
+      const code = PLACE_CODES[key] || marker.label.slice(0, 3).toUpperCase();
+      const showLabel = count > 0 || active;
+      const tagText = `${code} ${marker.label}`;
+      const tagWidth = Math.max(46, tagText.length * 6.2 + 18);
+      const ringRadius = count ? 14 + Math.min(count, 4) * 2.2 : 11;
+
+      return `
+        <g class="atlas-map__marker ${markerClass}" data-place-focus="${key}" tabindex="0">
+          <circle class="atlas-map__marker-ring" cx="${marker.x}" cy="${marker.y}" r="${ringRadius}"></circle>
+          <circle class="atlas-map__marker-core" cx="${marker.x}" cy="${marker.y}" r="5.5"></circle>
+          ${
+            count
+              ? `
+                <circle class="atlas-map__marker-badge" cx="${marker.x + 16}" cy="${marker.y - 14}" r="10"></circle>
+                <text class="atlas-map__marker-count" x="${marker.x + 16}" y="${marker.y - 10}">${count}</text>
+              `
+              : ""
+          }
+          ${
+            showLabel
+              ? `
+                <rect class="atlas-map__marker-tag" x="${marker.x + 10}" y="${marker.y + 10}" width="${tagWidth}" height="16" rx="8"></rect>
+                <text class="atlas-map__marker-label" x="${marker.x + 18}" y="${marker.y + 21}">${tagText}</text>
+              `
+              : ""
+          }
+        </g>
+      `;
+    })
+    .join("");
+
   return `
-    <div class="atlas-count-list">
-      ${rows
-        .map(
-          (row) => `
-            <div class="atlas-count-row">
-              <div class="atlas-count-row__meta">
-                <strong>${row.label}</strong>
-                <span>${row.count}</span>
-              </div>
-              <div class="atlas-count-row__bar">
-                <i style="width:${(row.count / maxCount) * 100}%"></i>
-              </div>
-            </div>
-          `
-        )
-        .join("")}
-    </div>
+    <svg class="atlas-map-svg" viewBox="${atlasMap.viewBox}" role="img" aria-label="Signal Atlas map of New Orleans source pressure">
+      <defs>
+        <pattern id="atlas-grid" width="34" height="34" patternUnits="userSpaceOnUse">
+          <path d="M 34 0 L 0 0 0 34" fill="none" stroke="currentColor" stroke-width="0.45" opacity="0.14"></path>
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#atlas-grid)"></rect>
+      <g class="atlas-map__field">
+        ${atlasMap.paths.map((path) => `<path d="${path}"></path>`).join("")}
+      </g>
+      <g class="atlas-map__routes">${routeMarkup}</g>
+      <g class="atlas-map__markers">${markerMarkup}</g>
+    </svg>
   `;
 }
 
-function renderAtlasFilterGroup(group) {
+function renderMetricCard(label, value, note) {
   return `
-    <div class="atlas-filter-group">
-      <span>${group.label}</span>
-      <div class="atlas-chip-row">
-        ${group.options
-          .map((value) => {
-            const count = getAtlasOptionCount(group, value);
-            const active = state[group.key] === value;
-            return `
-              <button
-                class="atlas-chip ${active ? "is-active" : ""}"
-                data-atlas-filter="${group.key}"
-                data-value="${value}"
-                type="button"
-                ${!active && count === 0 ? "disabled" : ""}
-              >
-                <span>${group.labels[value]}</span>
-                <strong>${count}</strong>
-              </button>
-            `;
-          })
-          .join("")}
-      </div>
-    </div>
-  `;
-}
-
-function renderAtlasSummaryCard(label, value, note) {
-  return `
-    <article class="surface atlas-summary-card">
-      <div class="studio-micro">${label}</div>
+    <article class="metric-card">
+      <div class="micro-label">${label}</div>
       <strong>${value}</strong>
       <p>${note}</p>
     </article>
   `;
 }
 
-function renderAtlasFeedItem(item) {
+function renderSignalCard(item, className = "signal-card", activePlaceKey = "") {
+  const linkedClass = activePlaceKey && item.placeKey === activePlaceKey ? " is-linked" : "";
   return `
-    <article class="atlas-feed-item">
-      <div class="atlas-feed-meta">
-        <div class="atlas-feed-tags">
-          <span class="atlas-badge atlas-badge--${item.state}">${atlasStateLabel(item.state)}</span>
-          <span class="atlas-badge">${item.place}</span>
-          <span class="atlas-badge">${item.sourceFamily}</span>
-          <span class="atlas-badge">${item.category}</span>
-        </div>
-        <time datetime="${item.publishedAt}">${formatAtlasWhen(item.publishedAt)}</time>
-      </div>
-      <h4>
-        <a href="${item.url}" target="_blank" rel="noreferrer">${item.title}</a>
-      </h4>
-      <p>${item.summary}</p>
-      <div class="atlas-feed-footer">
+    <button class="${className}${linkedClass}" data-select-signal="${item.id}" data-place-key="${item.placeKey}" type="button">
+      <div class="signal-card__top">
         <span>${item.source}</span>
-        <span>${formatAtlasClock(item.publishedAt)} / confidence ${item.confidence}</span>
+        <time datetime="${item.publishedAt}">${formatRelativeDate(item.publishedAt)}</time>
       </div>
-      <p class="atlas-feed-why">${item.whyLocal}</p>
-    </article>
-  `;
-}
-
-function render() {
-  const concept = activeConcept();
-  root.innerHTML = `
-    <div class="studio-shell" style="${themeVars(concept.palette)}">
-      <header class="studio-header">
-        <div class="studio-header__copy">
-          <div class="studio-micro">Ellie / concept studio</div>
-          <h1>Modernist systems for a location-aware personal intelligence product.</h1>
-          <p>${mockData.overview}</p>
-          <div class="studio-dna">
-            ${mockData.researchDNA.map((item) => `<span>${item}</span>`).join("")}
-          </div>
-        </div>
-        <div class="studio-header__meta">
-          <label class="switch">
-            <span>Focused</span>
-            <input id="compare-toggle" type="checkbox" ${state.compare ? "checked" : ""}>
-            <span class="switch__track"><span class="switch__thumb"></span></span>
-            <span>Compare all</span>
-          </label>
-          <div class="stats-grid">
-            ${getStudioStats().map(renderStat).join("")}
-          </div>
-        </div>
-      </header>
-
-      <div class="studio-body">
-        <aside class="rail">
-          <div class="rail-card">
-            <div class="studio-micro">Concept family</div>
-            <div class="concept-list">
-              ${concepts.map((item) => renderConceptButton(item, concept.id)).join("")}
-            </div>
-          </div>
-
-          <div class="rail-card">
-            <div class="studio-micro">Subject model</div>
-            <div class="profile-rail">
-              <strong>${mockData.profile.name}</strong>
-              <span>${mockData.profile.neighborhood}, ${mockData.profile.city}</span>
-              <p>${mockData.profile.status}</p>
-            </div>
-            <div class="entity-chip-row entity-chip-row--wrap">
-              ${mockData.subjectProfile.declaredInterests.map((item) => `<span>${item}</span>`).join("")}
-            </div>
-            <p class="rail-note">${mockData.subjectProfile.currentMode}</p>
-          </div>
-
-          <div class="rail-card">
-            <div class="studio-micro">Active palette</div>
-            <div class="palette-strip">
-              ${renderSwatches(concept)}
-            </div>
-            <p class="rail-note"><strong>${concept.name}.</strong> ${concept.rationale}</p>
-          </div>
-        </aside>
-
-        <main class="stage-wrap">
-          ${state.compare ? renderCompareWall() : renderFocusedStage(concept)}
-        </main>
+      <strong>${item.title}</strong>
+      <p>${item.summary}</p>
+      <div class="signal-card__meta">
+        <span class="place-pill">${PLACE_CODES[item.placeKey] || "NOLA"}</span>
+        <span>${item.place}</span>
+        <span>${labelForGroupValue("window", windowBucket(item))}</span>
+        <span>${labelForGroupValue("family", item.sourceFamily)}</span>
       </div>
-    </div>
-  `;
-}
-
-function renderStat(item) {
-  return `
-    <article class="stat-card">
-      <span>${item.label}</span>
-      <strong>${item.value}</strong>
-    </article>
-  `;
-}
-
-function renderConceptButton(item, activeId) {
-  return `
-    <button
-      class="concept-button ${item.id === activeId ? "is-active" : ""}"
-      data-concept="${item.id}"
-      type="button"
-      style="${themeVars(item.palette)}"
-    >
-      <div class="concept-button__top">
-        <span class="concept-button__mode">${item.mode}</span>
-        <span class="concept-button__swatches">${renderSwatches(item)}</span>
-      </div>
-      <strong>${item.name}</strong>
-      <span class="concept-button__tagline">${item.tagline}</span>
     </button>
   `;
 }
 
-function renderFocusedStage(concept) {
+function renderSectionPanel(section, activePlaceKey) {
   return `
-    <section class="stage ${concept.themeClass}" style="${themeVars(concept.palette)}">
-      <div class="stage-header">
+    <article class="panel source-panel">
+      <div class="panel-header">
         <div>
-          <div class="studio-micro">${concept.mode}</div>
-          <h2>${concept.name}</h2>
+          <div class="micro-label">From the feed</div>
+          <h3>${section.title}</h3>
         </div>
-        <div class="stage-meta">
-          <span>${concept.description}</span>
-          <span>${concept.typography}</span>
+        <p>${section.note}</p>
+      </div>
+      <div class="source-panel__list">
+        ${section.items.length ? section.items.map((item) => renderSignalCard(item, "signal-card", activePlaceKey)).join("") : `<div class="empty-state">Nothing matches this view yet.</div>`}
+      </div>
+    </article>
+  `;
+}
+function renderRowBars(rows, options = {}) {
+  const { interactive = false, activeValue = "" } = options;
+
+  if (!rows.length) {
+    return `<div class="empty-state">Nothing is active in this view.</div>`;
+  }
+
+  const maxCount = rows[0].count || 1;
+  return rows
+    .map((row) => {
+      const tag = interactive ? "button" : "div";
+      const data = interactive ? ` data-place-focus="${row.value}" type="button"` : "";
+      const active = interactive && row.value === activeValue ? "is-active" : "";
+      const code = interactive ? `<span class="place-pill">${PLACE_CODES[row.value] || "NOLA"}</span>` : "";
+      return `
+        <${tag} class="row-bar ${active}"${data}>
+          <div class="row-bar__meta">
+            <span>${code}${row.label}</span>
+            <strong>${row.count}</strong>
+          </div>
+          <div class="row-bar__track"><i style="width:${(row.count / maxCount) * 100}%"></i></div>
+        </${tag}>
+      `;
+    })
+    .join("");
+}
+
+function renderFiltersPanel(feed, focusPlaceKey, hasPinnedPlace) {
+  const nowCount = feed.filter((item) => windowBucket(item) === "now").length;
+  const laterCount = feed.length - nowCount;
+
+  return `
+    <section class="panel panel--filters">
+      <div class="filters-head">
+        <div>
+          <div class="micro-label">Filters</div>
+          <h2>Filter the feed</h2>
+        </div>
+        <p>${hasPinnedPlace ? `${focusPlaceLabel(focusPlaceKey)} is highlighted across the map and feed.` : `${focusPlaceLabel(focusPlaceKey)} is leading this view. Use Now or Later, then narrow by topic or source.`}</p>
+      </div>
+
+      <div class="filters-grid">
+        ${FILTER_GROUPS.map(
+          (group) => `
+            <section class="filter-group">
+              <div class="micro-label">${group.label}</div>
+              <div class="filter-group__options">
+                ${group.options
+                  .map((option) => {
+                    const count = getFilterOptionCount(group, option);
+                    const active = state.filters[group.key] === option;
+                    return `
+                      <button class="filter-chip ${active ? "is-active" : ""} ${option === "all" ? "is-muted" : ""}" data-filter-key="${group.key}" data-filter-value="${option}" type="button" ${!active && count === 0 ? "disabled" : ""}>
+                        <span>${group.labels[option]}</span>
+                        <strong>${count}</strong>
+                      </button>
+                    `;
+                  })
+                  .join("")}
+              </div>
+            </section>
+          `
+        ).join("")}
+      </div>
+
+      <div class="filters-summary">
+        <span class="dock-pill">${currentSliceLabel()}</span>
+        <span class="dock-pill">${nowCount} in Now</span>
+        <span class="dock-pill">${laterCount} in Later</span>
+        ${hasPinnedPlace ? `<button class="inline-action" data-clear-focus type="button">Clear ${focusPlaceLabel(focusPlaceKey)}</button>` : ""}
+        <button class="inline-action" data-reset-filters type="button">Reset filters</button>
+      </div>
+    </section>
+  `;
+}
+
+function renderLinkedPlace(items, focusPlaceKey) {
+  const linked = linkedPlaceData(items, focusPlaceKey);
+
+  if (!linked.key || !linked.count) {
+    return `
+      <section class="map-footer__column map-details">
+        <div class="micro-label">Mapped stories</div>
+        <strong>Nothing is active yet.</strong>
+        <p>Widen the filters to bring items back onto the map.</p>
+      </section>
+    `;
+  }
+
+  return `
+    <section class="map-footer__column map-details">
+      <div class="map-details__head">
+        <div>
+          <div class="micro-label">Mapped stories</div>
+          <h3>${linked.label}</h3>
+        </div>
+        <span class="dock-pill">${linked.count} items here</span>
+      </div>
+      <p>${linked.count === 1 ? "This is the only visible item tied to this area." : "These are the visible feed items tied to this area right now."}</p>
+      <div class="map-details__list">
+        ${linked.items
+          .map(
+            (item) => `
+              <button class="map-mini-card" data-select-signal="${item.id}" data-place-key="${item.placeKey}" type="button">
+                <div class="map-mini-card__top">
+                  <span>${PLACE_CODES[item.placeKey] || "NOLA"} / ${item.source}</span>
+                  <time datetime="${item.publishedAt}">${formatRelativeDate(item.publishedAt)}</time>
+                </div>
+                <strong>${item.title}</strong>
+                <p>${item.whyLocal}</p>
+              </button>
+            `
+          )
+          .join("")}
+      </div>
+    </section>
+  `;
+}
+
+function renderSelectedSignal(signal) {
+  if (!signal) {
+    return `
+      <article class="panel panel--selected">
+        <div class="panel-header">
+          <div>
+            <div class="micro-label">Story in focus</div>
+            <h3>Nothing matches this view</h3>
+          </div>
+          <p>Broaden the filters to repopulate the map and feed.</p>
+        </div>
+      </article>
+    `;
+  }
+
+  return `
+    <article class="panel panel--selected">
+      <div class="panel-header">
+        <div>
+          <div class="micro-label">Story in focus</div>
+          <h3>${signal.title}</h3>
+        </div>
+        <p>${signal.source} / ${signal.place}</p>
+      </div>
+      <p class="selected-deck">${signal.summary}</p>
+      <div class="tag-row">
+        <span>${labelForGroupValue("family", signal.sourceFamily)}</span>
+        <span>${labelForGroupValue("category", signal.category)}</span>
+        <span>${labelForGroupValue("window", windowBucket(signal))}</span>
+        <span>confidence ${signal.confidence}</span>
+      </div>
+      <div class="selected-grid">
+        <div>
+          <span>Why it matters here</span>
+          <strong>${signal.whyLocal}</strong>
+        </div>
+        <div>
+          <span>Published</span>
+          <strong>${buildStampFormatter.format(new Date(signal.publishedAt))}</strong>
         </div>
       </div>
-      ${renderStageLayout(concept)}
-    </section>
+      <div class="selected-actions">
+        <button class="inline-action" data-place-focus="${signal.placeKey}" type="button">Show ${signal.place} on the map</button>
+        <a class="inline-link" href="${signal.url}" target="_blank" rel="noreferrer">Open original source</a>
+      </div>
+    </article>
   `;
 }
+function render() {
+  const feed = getFilteredFeed();
+  const selected = selectedSignal(feed);
+  const placePressureRows = placeRows(feed);
+  const hasPinnedPlace = Boolean(state.focusPlace || state.selectedId);
+  const focusPlaceKey =
+    state.focusPlace ||
+    (state.selectedId && selected ? selected.placeKey : "") ||
+    placePressureRows[0]?.value ||
+    (selected ? selected.placeKey : "") ||
+    "";
+  const nowCount = feed.filter((item) => windowBucket(item) === "now").length;
+  const sourceRows = rowsByField(feed, "source").slice(0, 7);
+  const familyRows = rowsByField(feed, "sourceFamily", groupByKey("family").labels);
+  const sectionPanels = sectionData(feed);
+  const topPlace = placePressureRows[0];
+  const cultureWeight = cultureShare(feed);
 
-function renderCompareWall() {
-  return `
-    <section class="compare-wall">
-      ${concepts
-        .map(
-          (concept) => `
-            <article class="compare-card ${concept.themeClass}" style="${themeVars(concept.palette)}">
-              <div class="compare-card__head">
-                <div>
-                  <div class="studio-micro">${concept.mode}</div>
-                  <h2>${concept.name}</h2>
-                </div>
-                <button data-concept="${concept.id}" type="button">Focus</button>
+  root.innerHTML = `
+    <div class="atlas-app">
+      <header class="atlas-header">
+        <div class="atlas-header__copy">
+          <div class="micro-label">Signal Atlas / New Orleans</div>
+          <h1>What New Orleans is paying attention to right now.</h1>
+          <p>Signal Atlas brings together WWOZ, neighborhood writers, local reporting, and food coverage so you can see what's shaping New Orleans, by place.</p>
+          <div class="headline-strip">
+            <span>built ${buildStamp()}</span>
+            <span>${atlasBuild.inputCount} live local sources</span>
+            <span>${atlasBuild.publicationCount} publications</span>
+            <span>${atlasBuild.familyCount} source types</span>
+          </div>
+        </div>
+
+        <div class="atlas-header__metrics">
+          ${renderMetricCard("Current view", currentSliceLabel(), signalTitle(feed))}
+          ${renderMetricCard("Culture share", `${cultureWeight}%`, "Music, nightlife, neighborhood writing, and food are still carrying most of the stack.")}
+          ${renderMetricCard("Now", String(nowCount), "Items happening now or within the next 72 hours stay in the foreground.")}
+          ${renderMetricCard("Busiest area", topPlace ? topPlace.label : "No area", topPlace ? `${topPlace.count} visible items are tied to this area.` : "No area survives the current filters.")}
+        </div>
+      </header>
+
+      ${renderFiltersPanel(feed, focusPlaceKey, hasPinnedPlace)}
+
+      <main class="atlas-layout">
+        <div class="atlas-main-column">
+          <article class="panel panel--map" id="atlas-map-panel">
+            <div class="panel-header">
+              <div>
+                <div class="micro-label">Map / New Orleans core</div>
+                <h2>Where attention is clustering.</h2>
               </div>
-              <p>${concept.description}</p>
-              <div class="compare-card__preview">
-                ${renderPreview(concept)}
+              <p>${hasPinnedPlace ? `${focusPlaceLabel(focusPlaceKey)} is highlighted. Click another area or story to move the map.` : `${focusPlaceLabel(focusPlaceKey)} is leading this view. Click a story or a neighborhood to pin the map and feed together.`}</p>
+            </div>
+
+            <div class="map-toolbar">
+              <div class="map-toolbar__left">
+                <button class="map-button" data-map-action="zoom-out" type="button">-</button>
+                <button class="map-button" data-map-action="zoom-in" type="button">+</button>
+                <button class="map-button" data-map-action="fit-map" type="button">overview</button>
+                <button class="map-button" data-map-action="toggle-fullscreen" type="button">full map</button>
               </div>
-              <p class="compare-card__rationale">${concept.rationale}</p>
-            </article>
-          `
-        )
-        .join("")}
-    </section>
-  `;
-}
-
-function renderStageLayout(concept) {
-  switch (concept.id) {
-    case "signal-atlas":
-      return renderAtlas();
-    case "brass-ledger":
-      return renderLedger();
-    case "quiet-ministry":
-      return renderMinistry();
-    case "vector-chamber":
-      return renderChamber();
-    case "oxide-archive":
-      return renderArchive();
-    default:
-      return "";
-  }
-}
-
-function renderPreview(concept) {
-  switch (concept.id) {
-    case "signal-atlas":
-      return `
-        <div class="mini-grid mini-grid--atlas">
-          <div class="mini-map">${renderLocalFieldMap({ compact: true, feed: atlasFeed })}</div>
-          <div class="mini-atlas-row">
-            <span></span><span></span><span></span>
-          </div>
-        </div>
-      `;
-    case "brass-ledger":
-      return `
-        <div class="mini-grid mini-grid--ledger">
-          <div class="mini-ledger-rule"></div>
-          <div class="mini-ledger-columns">
-            <span></span><span></span>
-          </div>
-        </div>
-      `;
-    case "quiet-ministry":
-      return `
-        <div class="mini-grid mini-grid--ministry">
-          <span></span><span class="wide"></span><span></span>
-        </div>
-      `;
-    case "vector-chamber":
-      return `
-        <div class="mini-grid mini-grid--chamber">
-          <div class="mini-matrix">
-            ${new Array(12).fill("<span></span>").join("")}
-          </div>
-        </div>
-      `;
-    case "oxide-archive":
-      return `
-        <div class="mini-grid mini-grid--archive">
-          <div class="mini-stamp"></div>
-          <div class="mini-ledger-columns">
-            <span></span><span></span>
-          </div>
-        </div>
-      `;
-    default:
-      return "";
-  }
-}
-
-function renderAtlas() {
-  const filteredFeed = getAtlasFeed();
-  const topPlace = getAtlasRows(filteredFeed, "place")[0];
-  const topSource = getAtlasRows(filteredFeed, "source")[0];
-  const familyRows = getAtlasRows(filteredFeed, "sourceFamily", ATLAS_FILTER_GROUPS[2].labels);
-  const sourceRows = getAtlasRows(filteredFeed, "source").slice(0, 6);
-  const placeRows = getAtlasRows(filteredFeed, "place").slice(0, 5);
-  const timelineRows = getAtlasRows(filteredFeed, "window", ATLAS_FILTER_GROUPS[1].labels);
-  const liveCount = filteredFeed.filter((item) => item.state === "live").length;
-  const cultureShare = atlasCultureShare(filteredFeed);
-  const fieldNarrative = filteredFeed.length
-    ? `${cultureShare}% of this slice is local culture, food, nightlife, or neighborhood texture. ${
-        topPlace ? `${topPlace.label} is carrying the hottest local pressure.` : "The geography is evenly distributed."
-      } ${topSource ? `${topSource.label} is the lead publication in this cut.` : ""}`
-    : "The current filter combination strips the field down to zero items. Open one dimension back up and the local map will repopulate immediately.";
-
-  return `
-    <div class="layout-atlas">
-      <section class="atlas-summary-grid">
-        <article class="surface surface--hero atlas-brief">
-          <div class="studio-micro">Signal Atlas / Orleans Parish</div>
-          <h3>${mockData.profile.name} / New Orleans local feed</h3>
-          <p>${fieldNarrative}</p>
-          <div class="status-panel">
-            <strong>${filteredFeed.length} items active in the current slice.</strong>
-          </div>
-          <div class="entity-chip-row entity-chip-row--wrap">
-            <span>${liveCount} live right now</span>
-            <span>${new Set(filteredFeed.map((item) => item.source)).size} publications</span>
-            <span>${atlasSliceLabel()}</span>
-            <span>Updated ${formatAtlasClock(atlasBuild.generatedAt)}</span>
-          </div>
-        </article>
-        ${renderAtlasSummaryCard(
-          "Culture bias",
-          `${cultureShare}%`,
-          "Signal Atlas is intentionally weighting neighborhood culture above national abstraction."
-        )}
-        ${renderAtlasSummaryCard(
-          "Top pressure zone",
-          topPlace ? topPlace.label : "No signal",
-          topPlace ? `${topPlace.count} items are landing here.` : "Try widening category, timeline, or source filters."
-        )}
-        ${renderAtlasSummaryCard(
-          "Lead publication",
-          topSource ? topSource.label : "No source",
-          topSource ? `${topSource.count} items in the current slice.` : "No source survives the current filter stack."
-        )}
-      </section>
-
-      <section class="atlas-body">
-        <article class="surface surface--map atlas-map-panel">
-          <div class="graphic-frame">
-            <div class="studio-micro">Map panel / Orleans Parish census faces</div>
-            ${renderLocalFieldMap({ feed: filteredFeed })}
-            <div class="atlas-map-caption">
-              <span>Source geometry: <a href="${atlasBuild.mapSource}" target="_blank" rel="noreferrer">TIGER/Line Orleans Parish faces</a></span>
-              <span>${atlasMap.paths.length} polygons / ${filteredFeed.length} visible inputs</span>
+              <div class="map-toolbar__right">
+                <span class="dock-pill" data-map-zoom>${Math.round(state.mapScale * 100)}%</span>
+                <span class="dock-pill">${atlasMap.paths.length} polygons</span>
+                <span class="dock-pill">${feed.length} visible items</span>
+              </div>
             </div>
-          </div>
-        </article>
 
-        <article class="surface atlas-feed-panel">
-          <div class="studio-micro">Feed controls / dynamic categories, timelines, and source families</div>
-          <div class="atlas-toolbar">
-            ${ATLAS_FILTER_GROUPS.map(renderAtlasFilterGroup).join("")}
-          </div>
-          <div class="atlas-feed-head">
-            <div>
-              <div class="studio-micro">Current slice</div>
-              <h3>${atlasSliceLabel()}</h3>
+            <div class="atlas-map-viewport" data-map-viewport>
+              <div class="atlas-map-canvas">${renderMap(feed, focusPlaceKey)}</div>
             </div>
-            <div class="atlas-summary-inline">
-              <span>${filteredFeed.length} items</span>
-              <span>${liveCount} live</span>
-              <span>${new Set(filteredFeed.map((item) => item.sourceFamily)).size} families</span>
-            </div>
-          </div>
-          <div class="atlas-feed">
-            ${filteredFeed.length
-              ? filteredFeed.map(renderAtlasFeedItem).join("")
-              : `<div class="atlas-empty">No signals remain in this slice. Reset one filter group to repopulate the Atlas.</div>`}
-          </div>
-        </article>
 
-        <aside class="atlas-side">
-          <article class="surface atlas-side-panel">
-            <div class="studio-micro">Source families</div>
-            ${renderAtlasCountList(familyRows)}
+            <div class="map-footer">
+              <section class="map-footer__column">
+                <div class="micro-label">Basemap</div>
+                <a href="${atlasBuild.mapSource}" target="_blank" rel="noreferrer">Orleans Parish TIGER/Line faces polygons</a>
+                <p class="map-note">The visible markers and lists below update directly from the same filtered feed.</p>
+              </section>
+
+              <section class="map-footer__column">
+                <div class="micro-label">Activity by area</div>
+                <div class="row-bar-list">${renderRowBars(placePressureRows, { interactive: true, activeValue: focusPlaceKey })}</div>
+              </section>
+
+              ${renderLinkedPlace(feed, focusPlaceKey)}
+            </div>
           </article>
-          <article class="surface atlas-side-panel">
-            <div class="studio-micro">Publications</div>
-            ${renderAtlasCountList(sourceRows)}
+
+          <section class="source-grid">
+            ${sectionPanels.map((section) => renderSectionPanel(section, focusPlaceKey)).join("")}
+          </section>
+        </div>
+
+        <aside class="atlas-side-column">
+          ${renderSelectedSignal(selected)}
+
+          <article class="panel panel--stream">
+            <div class="panel-header">
+              <div>
+                <div class="micro-label">Live stream</div>
+                <h3>Latest from local sources</h3>
+              </div>
+              <p>${feed.length} items are visible in this view, with place, source, and local context carried through.</p>
+            </div>
+            <div class="stream-list">
+              ${
+                feed.length
+                  ? feed
+                      .map((item) => {
+                        const active = selected && item.id === selected.id ? "is-selected" : "";
+                        const focus = focusPlaceKey && item.placeKey === focusPlaceKey ? "is-focused" : "";
+                        return `
+                          <article class="stream-item ${active} ${focus}">
+                            <button class="stream-item__button" data-select-signal="${item.id}" data-place-key="${item.placeKey}" type="button">
+                              <div class="stream-item__top">
+                                <span>${item.source}</span>
+                                <time datetime="${item.publishedAt}">${formatRelativeDate(item.publishedAt)}</time>
+                              </div>
+                              <strong>${item.title}</strong>
+                              <p>${item.whyLocal}</p>
+                              <div class="stream-item__meta">
+                                <span class="place-pill">${PLACE_CODES[item.placeKey] || "NOLA"}</span>
+                                <span>${item.place}</span>
+                                <span>${labelForGroupValue("window", windowBucket(item))}</span>
+                                <span>${labelForGroupValue("family", item.sourceFamily)}</span>
+                              </div>
+                            </button>
+                          </article>
+                        `;
+                      })
+                      .join("")
+                  : `<div class="empty-state">Nothing matches this view. Reset filters to bring items back.</div>`
+              }
+            </div>
           </article>
-          <article class="surface atlas-side-panel">
-            <div class="studio-micro">Neighborhood pressure</div>
-            ${renderAtlasCountList(placeRows)}
-            <div class="studio-rule"></div>
-            <div class="studio-micro">Timeline mix</div>
-            ${renderAtlasCountList(timelineRows)}
+
+          <article class="panel panel--field">
+            <div class="panel-header">
+              <div>
+                <div class="micro-label">Source mix</div>
+                <h3>Publications and source types</h3>
+              </div>
+              <p>These counts update directly from the live feed.</p>
+            </div>
+
+            <div class="field-grid">
+              <section>
+                <div class="micro-label">Source types</div>
+                <div class="row-bar-list">${renderRowBars(familyRows)}</div>
+              </section>
+              <section>
+                <div class="micro-label">Publications</div>
+                <div class="row-bar-list">${renderRowBars(sourceRows)}</div>
+              </section>
+            </div>
+
+            <div class="field-notes">
+              ${familyRows
+                .map(
+                  (row) => `
+                    <article>
+                      <span>${row.label}</span>
+                      <p>${SOURCE_NOTES[row.value] || "Local source material is being normalized into the same feed."}</p>
+                    </article>
+                  `
+                )
+                .join("")}
+            </div>
           </article>
         </aside>
-      </section>
+      </main>
     </div>
   `;
-}
 
-function renderLedger() {
-  return `
-    <div class="layout-ledger">
-      <section class="ledger-mast">
-        <article class="surface surface--paper">
-          <div class="edition-line">
-            <span>New Orleans personal edition</span>
-            <span>03.28.2026 / Saturday</span>
-          </div>
-          <h3>${mockData.profile.name} / late local edition</h3>
-          <p>${mockData.dayDelta[0]}</p>
-          <div class="studio-rule"></div>
-          <div class="ledger-stack">
-            ${mockData.dayDelta
-              .slice(1)
-              .map(
-                (item, index) => `
-                  <div class="ledger-item">
-                    <strong>${index === 0 ? "Corridor shift" : "Discourse shift"}</strong>
-                    <p>${item}</p>
-                  </div>
-                `
-              )
-              .join("")}
-          </div>
-        </article>
-        <article class="surface surface--paper">
-          <div class="studio-micro">Declared vs inferred</div>
-          <div class="dual-list">
-            <div>
-              <strong>Declared</strong>
-              <ul class="plain-list">
-                ${mockData.subjectProfile.declaredInterests.map((item) => `<li>${item}</li>`).join("")}
-              </ul>
-            </div>
-            <div>
-              <strong>Inferred</strong>
-              <ul class="plain-list">
-                ${mockData.subjectProfile.inferredInterests.map((item) => `<li>${item}</li>`).join("")}
-              </ul>
-            </div>
-          </div>
-        </article>
-      </section>
-
-      <section class="ledger-columns">
-        <article class="surface surface--paper">
-          <div class="studio-micro">Front page</div>
-          <div class="ledger-stack">
-            ${mockData.localEvents
-              .map(
-                (item, index) => `
-                  <div class="ledger-item">
-                    <strong>${item.title}</strong>
-                    <p>${item.note}</p>
-                    <div class="source-line">
-                      <span>Why it made the edition</span>
-                      <em>${mockData.dayDelta[index] || mockData.profile.status}</em>
-                    </div>
-                  </div>
-                `
-              )
-              .join("")}
-          </div>
-        </article>
-        <article class="surface surface--paper">
-          <div class="studio-micro">Influence print</div>
-          ${renderSourceConstellation()}
-          <div class="studio-rule"></div>
-          <div class="studio-micro">Daypart windows</div>
-          <div class="timeline-tape">
-            ${mockData.daypartWindows
-              .map(
-                (item) => `
-                  <div>
-                    <strong>${item.label}</strong>
-                    <p>${item.note}</p>
-                  </div>
-                `
-              )
-              .join("")}
-          </div>
-          <div class="studio-rule"></div>
-          <div class="studio-micro">Actors shaping the edition</div>
-          <div class="perspective-strip">
-            ${mockData.communityActors
-              .map(
-                (item) => `
-                  <div class="perspective-card">
-                    <strong>${item.name}</strong>
-                    <p>${item.note}</p>
-                    <div class="source-line">
-                      <span>${item.role}</span>
-                      <em>${mockData.profile.city}</em>
-                    </div>
-                  </div>
-                `
-              )
-              .join("")}
-          </div>
-        </article>
-      </section>
-    </div>
-  `;
-}
-
-function renderMinistry() {
-  return `
-    <div class="layout-ministry">
-      <section class="ministry-grid">
-        <article class="surface surface--ghost">
-          <div class="studio-micro">Current mode</div>
-          <h3>${mockData.subjectProfile.currentMode}</h3>
-          <ul class="plain-list">
-            ${mockData.subjectProfile.declaredInterests.map((item) => `<li>${item}</li>`).join("")}
-          </ul>
-        </article>
-        <article class="surface surface--slab">
-          <div class="studio-micro">Quiet briefing / ${mockData.profile.neighborhood}</div>
-          <h3>Keep the day local and decisive.</h3>
-          <p>${mockData.dayDelta[0]}</p>
-          <ul class="plain-list">
-            ${mockData.dayDelta.map((item) => `<li>${item}</li>`).join("")}
-          </ul>
-        </article>
-        <article class="surface surface--ghost">
-          <div class="studio-micro">Decision board</div>
-          ${mockData.decisionBoard
-            .map(
-              (item) => `
-                <div class="quiet-link">
-                  <strong>${item.title}</strong>
-                  <span>${item.trigger}</span>
-                  <div class="source-line">
-                    <span>${item.confidence}/100</span>
-                    <em>${item.consequence}</em>
-                  </div>
-                </div>
-              `
-            )
-            .join("")}
-        </article>
-      </section>
-
-      <section class="split-grid">
-        <article class="surface surface--ghost">
-          <div class="studio-micro">Social weather</div>
-          ${mockData.socialWeather
-            .map(
-              (item) => `
-                <div class="quiet-link">
-                  <strong>${item.label}</strong>
-                  <span>${item.note}</span>
-                </div>
-              `
-            )
-            .join("")}
-          <div class="studio-rule"></div>
-          <div class="studio-micro">Tonight if energy remains</div>
-          <div class="perspective-strip">
-            ${mockData.localEvents
-              .map(
-                (item) => `
-                  <div class="perspective-card">
-                    <strong>${item.title}</strong>
-                    <p>${item.note}</p>
-                  </div>
-                `
-              )
-              .join("")}
-          </div>
-        </article>
-        <article class="surface surface--ghost">
-          <div class="studio-micro">Local systems status</div>
-          <div class="region-strip region-strip--dense">
-            ${mockData.localSignals
-              .map(
-                (item) => `
-                  <div>
-                    <strong>${item.label}</strong>
-                    <span>${item.value}</span>
-                    <em>live</em>
-                  </div>
-                `
-              )
-              .join("")}
-          </div>
-          <div class="studio-rule"></div>
-          <div class="studio-micro">Operating windows</div>
-          <div class="timeline-tape">
-            ${mockData.daypartWindows
-              .map(
-                (item) => `
-                  <div>
-                    <strong>${item.label}</strong>
-                    <p>${item.note}</p>
-                  </div>
-                `
-              )
-              .join("")}
-          </div>
-          <div class="studio-rule"></div>
-          <div class="studio-micro">Institutional background</div>
-          <ul class="plain-list">
-            ${mockData.institutions.map((item) => `<li>${item}</li>`).join("")}
-          </ul>
-        </article>
-      </section>
-    </div>
-  `;
-}
-
-function renderChamber() {
-  return `
-    <div class="layout-chamber">
-      <section class="split-grid split-grid--chamber">
-        <article class="surface surface--lab">
-          <div class="studio-micro">Claim register</div>
-          <div class="claim-grid">
-            ${mockData.twinModel
-              .map(
-                (item) => `
-                  <article class="claim-card">
-                    <div class="claim-card__top">
-                      <strong>${item.claim}</strong>
-                      <span>${item.confidence}/100</span>
-                    </div>
-                    <p>${item.basis}</p>
-                    <div class="source-line">
-                      <span>Failure mode</span>
-                      <em>${item.risk}</em>
-                    </div>
-                  </article>
-                `
-              )
-              .join("")}
-          </div>
-        </article>
-        <article class="surface surface--lab">
-          <div class="studio-micro">Source family states</div>
-          <div class="perspective-strip">
-            ${mockData.sourceFamilies
-              .map(
-                (item) => `
-                  <div class="perspective-card">
-                    <strong>${item.family}</strong>
-                    <p>${item.note}</p>
-                    <div class="source-line">
-                      <span>${item.confidence}</span>
-                      <em>${item.state}</em>
-                    </div>
-                  </div>
-                `
-              )
-              .join("")}
-          </div>
-          <div class="studio-rule"></div>
-          <div class="studio-micro">Confidence vocabulary</div>
-          <div class="entity-chip-row">
-            ${mockData.confidenceStates.map((item) => `<span>${item}</span>`).join("")}
-          </div>
-        </article>
-      </section>
-
-      <section class="split-grid">
-        <article class="surface surface--lab">
-          <div class="studio-micro">Causal geometry</div>
-          ${renderFlowMap()}
-          <div class="studio-rule"></div>
-          <div class="studio-micro">Event genealogy</div>
-          ${renderGenealogy()}
-        </article>
-        <article class="surface surface--lab">
-          <div class="studio-micro">Provenance chain</div>
-          <ul class="plain-list">
-            ${mockData.provenanceLog.map((item) => `<li>${item}</li>`).join("")}
-          </ul>
-          <div class="studio-rule"></div>
-          <div class="studio-micro">Model drift</div>
-          <ul class="plain-list">
-            ${mockData.twinDrift.map((item) => `<li>${item}</li>`).join("")}
-          </ul>
-        </article>
-      </section>
-    </div>
-  `;
-}
-
-function renderArchive() {
-  return `
-    <div class="layout-archive">
-      <section class="archive-grid">
-        <article class="surface surface--paper">
-          <div class="studio-micro">Catalog record</div>
-          <div class="archive-record">
-            ${mockData.archiveRecord
-              .map(
-                (item) => `
-                  <div>
-                    <strong>${item.label}</strong>
-                    <span>${item.value}</span>
-                  </div>
-                `
-              )
-              .join("")}
-          </div>
-        </article>
-        <article class="surface surface--paper">
-          <div class="studio-micro">Chronology</div>
-          <div class="archive-chronology">
-            ${mockData.chronology
-              .map(
-                (item) => `
-                  <div>
-                    <strong>${item.date}</strong>
-                    <p>${item.note}</p>
-                  </div>
-                `
-              )
-              .join("")}
-          </div>
-        </article>
-        <article class="surface surface--paper">
-          <div class="studio-micro">Source index</div>
-          <ul class="plain-list">
-            ${mockData.sourceIndex.map((item) => `<li>${item}</li>`).join("")}
-          </ul>
-        </article>
-      </section>
-
-      <section class="split-grid">
-        <article class="surface surface--paper archive-hero">
-          <div class="archive-stamp">Dossier 042 / ${mockData.profile.name}</div>
-          <h3>Long memory for one local life.</h3>
-          <p>${mockData.profile.twinSummary}</p>
-          <div class="studio-rule"></div>
-          <div class="studio-micro">Memory threads</div>
-          <div class="perspective-strip">
-            ${mockData.memoryThreads
-              .map(
-                (item) => `
-                  <div class="perspective-card">
-                    <strong>${item.title}</strong>
-                    <p>${item.note}</p>
-                    <div class="source-line">
-                      <span>${item.lastSeen}</span>
-                      <em>memory</em>
-                    </div>
-                  </div>
-                `
-              )
-              .join("")}
-          </div>
-        </article>
-        <article class="surface surface--paper">
-          <div class="studio-micro">Recurring places</div>
-          <div class="perspective-strip">
-            ${mockData.recurringPlaces
-              .map(
-                (item) => `
-                  <div class="perspective-card">
-                    <strong>${item.name}</strong>
-                    <p>${item.note}</p>
-                  </div>
-                `
-              )
-              .join("")}
-          </div>
-          <div class="studio-rule"></div>
-          <div class="studio-micro">Archive loops</div>
-          <ul class="plain-list">
-            ${mockData.archiveLoops.map((item) => `<li>${item}</li>`).join("")}
-          </ul>
-          <div class="studio-rule"></div>
-          <div class="studio-micro">Provenance slips</div>
-          <ul class="plain-list">
-            ${mockData.provenanceSlips.map((item) => `<li>${item}</li>`).join("")}
-          </ul>
-        </article>
-      </section>
-    </div>
-  `;
-}
-
-function renderLocalFieldMap(options = {}) {
-  const { compact = false, feed = atlasFeed } = options;
-  const markerCounts = new Map();
-  feed.forEach((item) => {
-    markerCounts.set(item.placeKey, (markerCounts.get(item.placeKey) || 0) + 1);
-  });
-
-  const markerEntries = Object.entries(atlasMap.markers);
-  const markerBounds = markerEntries.reduce(
-    (bounds, entry) => {
-      const marker = entry[1];
-      return {
-        minX: Math.min(bounds.minX, marker.x),
-        maxX: Math.max(bounds.maxX, marker.x),
-        minY: Math.min(bounds.minY, marker.y),
-        maxY: Math.max(bounds.maxY, marker.y),
-      };
-    },
-    { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity }
-  );
-  const mapPadding = compact ? 52 : 62;
-  const mapViewBox = `${markerBounds.minX - mapPadding} ${markerBounds.minY - mapPadding} ${markerBounds.maxX - markerBounds.minX + mapPadding * 2} ${markerBounds.maxY - markerBounds.minY + mapPadding * 2}`;
-  const gridId = nextAtlasSvgId("atlas-grid");
-  const arcRows = compact
-    ? []
-    : [...markerCounts.entries()]
-        .filter(([placeKey, count]) => placeKey !== "bywater" && count > 0 && atlasMap.markers[placeKey])
-        .sort((left, right) => right[1] - left[1])
-        .slice(0, 4);
-  const routeMarkup = arcRows
-    .map((entry, index) => {
-      const placeKey = entry[0];
-      const origin = atlasMap.markers.bywater;
-      const target = atlasMap.markers[placeKey];
-      const controlX = (origin.x + target.x) / 2 + 24 + index * 10;
-      const controlY = Math.min(origin.y, target.y) - 60 - index * 12;
-      return `<path d="M${origin.x} ${origin.y} Q${controlX} ${controlY} ${target.x} ${target.y}"></path>`;
-    })
-    .join("");
-  const markerMarkup = markerEntries
-    .map((entry) => {
-      const key = entry[0];
-      const marker = entry[1];
-      const count = markerCounts.get(key) || 0;
-      const ringRadius = compact ? 10 + count * 1.2 : 14 + count * 2.4;
-      const markerClass = count ? "is-active" : "is-idle";
-      const badgeMarkup = count
-        ? `<circle class="atlas-map__marker-badge" cx="16" cy="-15" r="${compact ? 8 : 10}"></circle><text class="atlas-map__marker-count" x="16" y="-11">${count}</text>`
-        : "";
-
-      return `<g class="atlas-map__marker ${markerClass}" transform="translate(${marker.x} ${marker.y})"><circle class="atlas-map__marker-ring" r="${ringRadius}"></circle><circle class="atlas-map__marker-core" r="${compact ? 3.8 : 5}"></circle>${badgeMarkup}</g>`;
-    })
-    .join("");
-
-  return `
-    <svg
-      class="graphic graphic--map graphic--atlas-parish ${compact ? "is-compact" : ""}"
-      viewBox="${mapViewBox}"
-      role="img"
-      aria-label="New Orleans local field map"
-    >
-      <defs>
-        <pattern id="${gridId}" width="40" height="40" patternUnits="userSpaceOnUse">
-          <path d="M 40 0 L 0 0 0 40" fill="none" stroke="currentColor" stroke-width="0.45" opacity="0.18"></path>
-        </pattern>
-      </defs>
-      <rect width="680" height="760" fill="url(#${gridId})"></rect>
-      <g class="atlas-map__field">
-        ${atlasMap.paths.map((path) => `<path d="${path}"></path>`).join("")}
-      </g>
-      <g class="atlas-map__routes">
-        ${routeMarkup}
-      </g>
-      <g class="atlas-map__markers">
-        ${markerMarkup}
-      </g>
-    </svg>
-  `;
-}
-
-function renderFlowMap() {
-  return `
-    <svg class="graphic graphic--flow" viewBox="0 0 430 240" role="img" aria-label="Causal flow map">
-      <defs>
-        <marker id="arrow-tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-          <path d="M0 0 L10 5 L0 10 z" fill="currentColor"></path>
-        </marker>
-      </defs>
-      ${mockData.flowLinks
-        .map(
-          (link) => `
-            <path d="M${link.from[0]} ${link.from[1]} Q220 ${(link.from[1] + link.to[1]) / 2 - 20} ${link.to[0]} ${link.to[1]}" marker-end="url(#arrow-tip)"></path>
-            <text x="${(link.from[0] + link.to[0]) / 2}" y="${(link.from[1] + link.to[1]) / 2 - 10}">${link.label}</text>
-          `
-        )
-        .join("")}
-      <circle cx="78" cy="58" r="16"></circle>
-      <circle cx="218" cy="58" r="16"></circle>
-      <circle cx="358" cy="98" r="16"></circle>
-      <circle cx="78" cy="158" r="16"></circle>
-      <circle cx="218" cy="158" r="16"></circle>
-      <circle cx="358" cy="214" r="16"></circle>
-    </svg>
-  `;
-}
-
-function renderSourceConstellation() {
-  return `
-    <svg class="graphic graphic--constellation" viewBox="0 0 420 240" role="img" aria-label="Source constellation">
-      ${mockData.constellation
-        .map(
-          (node) => `
-            ${node.core ? "" : `<line x1="210" y1="122" x2="${node.x}" y2="${node.y}"></line>`}
-          `
-        )
-        .join("")}
-      ${mockData.constellation
-        .map(
-          (node) => `
-            <circle cx="${node.x}" cy="${node.y}" r="${node.core ? 18 : 14}"></circle>
-            <text x="${node.x - (node.core ? 16 : 24)}" y="${node.y + (node.core ? 4 : -18)}">${node.label}</text>
-          `
-        )
-        .join("")}
-    </svg>
-  `;
-}
-
-function renderGenealogy() {
-  return `
-    <svg class="graphic graphic--genealogy" viewBox="0 0 430 210" role="img" aria-label="Event genealogy">
-      <circle cx="70" cy="100" r="16"></circle>
-      <text x="38" y="132">Transit lag</text>
-      <line x1="86" y1="100" x2="190" y2="54"></line>
-      <line x1="86" y1="100" x2="190" y2="100"></line>
-      <line x1="86" y1="100" x2="190" y2="146"></line>
-      <rect x="190" y="38" width="146" height="34"></rect>
-      <rect x="190" y="84" width="146" height="34"></rect>
-      <rect x="190" y="130" width="146" height="34"></rect>
-      <text x="206" y="59">Early exit</text>
-      <text x="206" y="105">Meeting relevance</text>
-      <text x="206" y="151">Show detour</text>
-    </svg>
-  `;
-}
-
-function renderSwatches(concept) {
-  const colors = [
-    concept.palette.bg,
-    concept.palette.panel,
-    concept.palette.panelAlt,
-    concept.palette.accent,
-  ];
-  return colors.map((color) => `<span class="swatch" style="background:${color};"></span>`).join("");
+  applyMapTransform();
 }
 
 render();
