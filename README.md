@@ -68,6 +68,97 @@ This project is intentionally simple:
 - `signal-atlas-data.js` is the generated data module used by the UI at runtime
 - `server.js` is a minimal Node static server for Replit and local preview
 
+## How the current version works
+
+The current runtime was validated on March 30, 2026 with `npm run smoke`. The app is still signal-first, static, and deterministic at render time: the browser loads a checked-in data bundle, `app.js` wires state and events, and the renderer rebuilds the visible shell from the current filters and focus.
+
+### Runtime bootstrap and render loop
+
+```mermaid
+flowchart LR
+    Browser["Browser loads index.html"] --> App["app.js"]
+    App --> Data["signal-atlas-data.js<br/>atlasBuild / atlasFeed / atlasMap"]
+    App --> State["createAppState(window.location.search)"]
+    App --> MapCtl["createMapController(root, state)"]
+    App --> Renderer["createRenderer(...)"]
+    Renderer --> Feed["getFilteredFeed(atlasFeed, state)"]
+    Feed --> Derived["selectedSignal<br/>placeRows<br/>sectionData"]
+    Derived --> DOM["renderer.render()<br/>root.innerHTML"]
+    DOM --> MapFx["applyMapTransform()"]
+```
+
+### User interaction model
+
+```mermaid
+flowchart TD
+    User["User"] --> Lens["Hero lens buttons"]
+    User --> Filters["Bottom filter dock"]
+    User --> Story["Story cards and live stream"]
+    User --> Place["Map markers and area bars"]
+    User --> Camera["Map zoom / pan / fullscreen"]
+    User --> Reactions["Reaction chips"]
+    User --> Source["Open original source"]
+
+    Lens --> State["state"]
+    Filters --> State
+    Story --> State
+    Place --> State
+    Camera --> CameraState["mapScale / mapX / mapY"]
+    Reactions --> ReactionState["state.reactions"]
+    Source --> Publication["External publication"]
+
+    State --> Render["renderer.render()"]
+    ReactionState --> Render
+    Render --> Map["Map panel"]
+    Render --> FeedUI["Section panels + live stream"]
+    Render --> Focus["Selected story panel"]
+    CameraState --> Map
+```
+
+### Map-feed linkage
+
+```mermaid
+flowchart LR
+    Filtered["Filtered atlasFeed[]"] --> Counts["Marker counts by placeKey"]
+    Filtered --> Places["placeRows()"]
+    Filtered --> Selected["selectedSignal()"]
+    Filtered --> Sections["sectionData()"]
+
+    Counts --> Map["renderMap()"]
+    Places --> Activity["Activity by area"]
+    Selected --> Focus["Story in focus"]
+    Sections --> Panels["Source panels"]
+
+    FocusPlace["state.focusPlace"] --> Counts
+    FocusPlace --> Selected
+    FocusPlace --> Stream["Stream highlight + sort boost"]
+
+    Map --> PlaceClick["Place click"]
+    Activity --> PlaceClick
+    PlaceClick --> FocusPlace
+```
+
+### URL and state sync rules
+
+```mermaid
+flowchart TD
+    URL["URL query params"] --> Boot["createAppState()"]
+    Boot --> Lens["lens"]
+    Boot --> Filters["filters.window/category/family"]
+    Boot --> Selection["selectedId / focusPlace"]
+
+    LensClick["Lens click"] --> Sync["syncUrl()"]
+    FilterClick["Filter click"] --> Sync
+    Reset["Reset filters"] --> Sync
+
+    StoryClick["Story click"] --> LocalState["selection state only"]
+    PlaceClick["Place click"] --> LocalState
+    ReactClick["Reaction click"] --> LocalOnly["reactions only"]
+    MapAction["Zoom / pan / fullscreen"] --> Camera["map camera only"]
+
+    Sync --> URL
+```
+
 ## Local preview
 
 ### Option A: use the included Node server
@@ -150,7 +241,7 @@ The generator:
 
 Regenerating data will hit the network and overwrite `signal-atlas-data.js`, so review and commit that output deliberately.
 
-## Event graph and data flow
+## V2 event graph and data flow
 
 V2 keeps the visible shell static-first, but changes the substrate from a flat feed into a queryable event graph export.
 
@@ -174,7 +265,7 @@ flowchart LR
     Query --> UI["Signal Atlas UI"]
 ```
 
-## Constructing the event graph
+## Constructing the V2 event graph
 
 If you want to turn the current Atlas feed into a reusable event graph, start from the normalized records in `signal-atlas-data.js` rather than scraping the UI.
 
