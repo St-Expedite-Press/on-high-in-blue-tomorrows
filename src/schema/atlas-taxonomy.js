@@ -1,6 +1,6 @@
 export const PLACE_CODES = {
   bywater: "BYW",
-  frenchmen: "FRN",
+  frenchman: "FRN",
   "st-claude": "STC",
   marigny: "MRG",
   cbd: "CBD",

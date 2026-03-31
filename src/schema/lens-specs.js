@@ -56,7 +56,7 @@ export const LENS_SPECS = {
         id: "local-writing",
         title: "Neighborhood writing",
         note: "Local sources carrying scene memory and block-level texture.",
-        filter: { type: "source", places: ["bywater", "marigny", "frenchmen", "st-claude"] },
+        filter: { type: "source", places: ["bywater", "marigny", "frenchman", "st-claude"] },
         limit: 4,
       },
       {
