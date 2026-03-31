@@ -3,26 +3,19 @@ import {
   HERO_LENSES,
   PLACE_CODES,
   REACTION_TYPES,
-  SOURCE_NOTES,
+  TYPE_NOTES,
 } from "../schema/atlas-taxonomy.js";
 import { reactionStateKey } from "./state.js";
 import {
-  cultureShare,
   currentSliceLabel,
-  getFilterOptionCount,
-  getFilteredFeed,
   groupByKey,
   labelForGroupValue,
   lensByKey,
-  placeRows,
-  rowsByField,
-  selectedSignal,
   windowBucket,
 } from "./filters.js";
-import { focusPlaceLabel, linkedPlaceData, sectionData, signalTitle } from "./clusters.js";
 import { renderMap } from "./map.js";
 
-export function createRenderer({ root, state, atlasBuild, atlasFeed, atlasMap, applyMapTransform }) {
+export function createRenderer({ root, state, atlasBuild, graph, atlasMap, atlasSpecs, applyMapTransform }) {
   const buildTime = new Date(atlasBuild.generatedAt);
   const relativeFormatter = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
   const buildStampFormatter = new Intl.DateTimeFormat("en-US", {
@@ -64,39 +57,33 @@ export function createRenderer({ root, state, atlasBuild, atlasFeed, atlasMap, a
 
   function reactionBaseCount(item, reactionKey) {
     const seed = itemSeed(`${item.id}:${reactionKey}`);
+    const type = item.type;
 
     if (reactionKey === "track") {
-      return 3 + Math.floor(item.priority / 18) + (seed % 4);
+      return 3 + Math.floor((item.sourceScore ?? 0.5) * 10) + (seed % 4);
     }
 
     if (reactionKey === "go") {
-      const eventBias =
-        item.sourceFamily === "livewire" ||
-        item.category === "music" ||
-        item.category === "nightlife" ||
-        item.category === "food"
-          ? 4
-          : 1;
+      const eventBias = type === "event" ? 4 : 1;
       const timeBias = windowBucket(item) === "now" ? 3 : 1;
       return eventBias + timeBias + (seed % 3);
     }
 
     if (reactionKey === "alert") {
-      const civicBias = item.category === "civic" ? 4 : 1;
-      const sourceBias = item.sourceFamily === "newsroom" ? 3 : 1;
-      return civicBias + sourceBias + (seed % 3);
+      const sourceBias = type === "source" ? 4 : 1;
+      return sourceBias + (seed % 3);
     }
 
     if (reactionKey === "useful") {
-      const confidenceBias = item.confidence >= 88 ? 4 : 2;
-      const writerBias = item.sourceFamily === "substack" || item.sourceFamily === "magazine" ? 2 : 0;
-      return confidenceBias + writerBias + (seed % 3);
+      const scoreBias = (item.sourceScore ?? 0.5) >= 0.7 ? 4 : 2;
+      const writerBias = type === "source" ? 2 : 0;
+      return scoreBias + writerBias + (seed % 3);
     }
 
     if (reactionKey === "verify") {
-      const cautionBias = item.confidence < 85 ? 4 : 1;
+      const listingBias = type === "listing" ? 3 : 1;
       const ageBias = windowBucket(item) === "later" ? 2 : 0;
-      return cautionBias + ageBias + (seed % 3);
+      return listingBias + ageBias + (seed % 3);
     }
 
     return 1 + (seed % 3);
@@ -149,7 +136,7 @@ export function createRenderer({ root, state, atlasBuild, atlasFeed, atlasMap, a
         <div class="hero-bar__segments">
           ${HERO_LENSES.map((lens) => {
             const active = lens.key === state.lens;
-            const count = getFilteredFeed({ feed: atlasFeed, state, overrides: { lens: lens.key } }).length;
+            const count = graph.query({ lens: lens.key, filters: state.filters, specs: atlasSpecs, focusPlace: "" }).length;
             return `
               <button class="hero-segment ${active ? "is-active" : ""}" data-lens="${lens.key}" type="button">
                 <span>${lens.label}</span>
@@ -177,20 +164,41 @@ export function createRenderer({ root, state, atlasBuild, atlasFeed, atlasMap, a
 
   function renderSignalCard(item, activePlaceKey = "") {
     const linkedClass = activePlaceKey && item.placeKey === activePlaceKey ? " is-linked" : "";
+    const type = item.type;
+    const typeLabel = labelForGroupValue("type", type);
+
+    const timeDisplay = type === "event" && item.startTime
+      ? `<time datetime="${item.startTime}">${formatRelativeDate(item.startTime)}</time>`
+      : `<time datetime="${item.publishedAt}">${formatRelativeDate(item.publishedAt)}</time>`;
+
+    const placeDisplay = type === "event" && item.venue
+      ? item.venue
+      : item.place;
+
+    const statusBadge = type === "event" && item.status && item.status !== "scheduled"
+      ? `<span class="status-pill">${item.status}</span>`
+      : "";
+
+    const participantLine = type === "event" && item.participants.length
+      ? `<p class="signal-card__participants">${item.participants.map((p) => p.name ?? p).join(", ")}</p>`
+      : "";
+
     return `
-      <article class="signal-card${linkedClass}">
+      <article class="signal-card signal-card--${type}${linkedClass}">
         <button class="signal-card__button" data-select-signal="${item.id}" data-place-key="${item.placeKey}" type="button">
           <div class="signal-card__top">
             <span>${item.source}</span>
-            <time datetime="${item.publishedAt}">${formatRelativeDate(item.publishedAt)}</time>
+            ${timeDisplay}
           </div>
           <strong>${item.title}</strong>
           <p>${item.summary}</p>
+          ${participantLine}
           <div class="signal-card__meta">
             <span class="place-pill">${PLACE_CODES[item.placeKey] || "NOLA"}</span>
-            <span>${item.place}</span>
+            <span>${placeDisplay}</span>
             <span>${labelForGroupValue("window", windowBucket(item))}</span>
-            <span>${labelForGroupValue("family", item.sourceFamily)}</span>
+            <span class="type-pill type-pill--${type}">${typeLabel}</span>
+            ${statusBadge}
           </div>
         </button>
         ${renderReactionRow(item)}
@@ -246,6 +254,7 @@ export function createRenderer({ root, state, atlasBuild, atlasFeed, atlasMap, a
     const nowCount = feed.filter((item) => windowBucket(item) === "now").length;
     const laterCount = feed.length - nowCount;
     const lens = lensByKey(state.lens);
+    const placeLabel = graph.placeLabel(focusPlaceKey);
 
     return `
       <section class="panel panel--filters">
@@ -254,7 +263,7 @@ export function createRenderer({ root, state, atlasBuild, atlasFeed, atlasMap, a
             <div class="micro-label">Refine this read</div>
             <h2>Adjust ${lens.label.toLowerCase()} without leaving the page.</h2>
           </div>
-          <p>${hasPinnedPlace ? `${focusPlaceLabel(focusPlaceKey, atlasMap)} is still pinned across the map and feed.` : `${focusPlaceLabel(focusPlaceKey, atlasMap)} is setting the pace right now. Narrow by time, topic, or source when you need a cleaner read.`}</p>
+          <p>${hasPinnedPlace ? `${placeLabel} is still pinned across the map and feed.` : `${placeLabel} is setting the pace right now. Narrow by time, topic, or source when you need a cleaner read.`}</p>
         </div>
 
         <div class="filters-grid">
@@ -265,7 +274,7 @@ export function createRenderer({ root, state, atlasBuild, atlasFeed, atlasMap, a
                 <div class="filter-group__options">
                   ${group.options
                     .map((option) => {
-                      const count = getFilterOptionCount({ feed: atlasFeed, state, group, option });
+                      const count = graph.query({ lens: state.lens, filters: { ...state.filters, [group.key]: option }, specs: atlasSpecs, focusPlace: "" }).length;
                       const active = state.filters[group.key] === option;
                       return `
                         <button class="filter-chip ${active ? "is-active" : ""} ${option === "all" ? "is-muted" : ""}" data-filter-key="${group.key}" data-filter-value="${option}" type="button" ${!active && count === 0 ? "disabled" : ""}>
@@ -285,7 +294,7 @@ export function createRenderer({ root, state, atlasBuild, atlasFeed, atlasMap, a
           <span class="dock-pill">${currentSliceLabel(state)}</span>
           <span class="dock-pill">${nowCount} in Now</span>
           <span class="dock-pill">${laterCount} in Later</span>
-          ${hasPinnedPlace ? `<button class="inline-action" data-clear-focus type="button">Clear ${focusPlaceLabel(focusPlaceKey, atlasMap)}</button>` : ""}
+          ${hasPinnedPlace ? `<button class="inline-action" data-clear-focus type="button">Clear ${placeLabel}</button>` : ""}
           <button class="inline-action" data-reset-filters type="button">Reset filters</button>
         </div>
       </section>
@@ -293,7 +302,7 @@ export function createRenderer({ root, state, atlasBuild, atlasFeed, atlasMap, a
   }
 
   function renderLinkedPlace(items, focusPlaceKey) {
-    const linked = linkedPlaceData({ items, focusPlaceKey, atlasMap });
+    const linked = graph.linkedPlace({ items, focusPlaceKey });
 
     if (!linked.key || !linked.count) {
       return `
@@ -325,7 +334,7 @@ export function createRenderer({ root, state, atlasBuild, atlasFeed, atlasMap, a
                     <time datetime="${item.publishedAt}">${formatRelativeDate(item.publishedAt)}</time>
                   </div>
                   <strong>${item.title}</strong>
-                  <p>${item.whyLocal}</p>
+                  <p>${item.summary}</p>
                 </button>
               `
             )
@@ -350,32 +359,59 @@ export function createRenderer({ root, state, atlasBuild, atlasFeed, atlasMap, a
       `;
     }
 
+    const type = signal.type;
+    const typeLabel = labelForGroupValue("type", type);
+
+    const locationLine = type === "event" && signal.venue
+      ? `${signal.venue} / ${signal.place}`
+      : signal.place;
+
+    const timeGrid = type === "event" && signal.startTime ? `
+      <div>
+        <span>When</span>
+        <strong>${buildStampFormatter.format(new Date(signal.startTime))}</strong>
+      </div>` : `
+      <div>
+        <span>Published</span>
+        <strong>${buildStampFormatter.format(new Date(signal.publishedAt))}</strong>
+      </div>`;
+
+    const participantsGrid = type === "event" && signal.participants.length ? `
+      <div>
+        <span>Who</span>
+        <strong>${signal.participants.map((p) => p.name ?? p).join(", ")}</strong>
+      </div>` : "";
+
+    const statusBadge = type === "event" && signal.status && signal.status !== "scheduled"
+      ? `<span class="status-pill">${signal.status}</span>`
+      : "";
+
+    const refsBlock = signal.refs && signal.refs.length ? `
+      <div class="selected-refs">
+        ${signal.refs.map((ref) => `<span class="ref-chip ref-chip--${ref.type}">${ref.type}: ${ref.id}</span>`).join("")}
+      </div>` : "";
+
     return `
-      <article class="panel panel--selected">
+      <article class="panel panel--selected panel--selected--${type}">
         <div class="panel-header">
           <div>
-            <div class="micro-label">Story in focus</div>
+            <div class="micro-label">${typeLabel} in focus</div>
             <h3>${signal.title}</h3>
           </div>
-          <p>${signal.source} / ${signal.place}</p>
+          <p>${signal.source} / ${locationLine}</p>
         </div>
         <p class="selected-deck">${signal.summary}</p>
         <div class="tag-row">
-          <span>${labelForGroupValue("family", signal.sourceFamily)}</span>
-          <span>${labelForGroupValue("category", signal.category)}</span>
+          <span class="type-pill type-pill--${type}">${typeLabel}</span>
           <span>${labelForGroupValue("window", windowBucket(signal))}</span>
-          <span>confidence ${signal.confidence}</span>
+          ${statusBadge}
+          ${signal.tags.map((t) => `<span class="tag-chip">${t}</span>`).join("")}
         </div>
         <div class="selected-grid">
-          <div>
-            <span>Why it matters here</span>
-            <strong>${signal.whyLocal}</strong>
-          </div>
-          <div>
-            <span>Published</span>
-            <strong>${buildStampFormatter.format(new Date(signal.publishedAt))}</strong>
-          </div>
+          ${timeGrid}
+          ${participantsGrid}
         </div>
+        ${refsBlock}
         ${renderReactionRow(signal, "reaction-row--selected")}
         <div class="selected-actions">
           <button class="inline-action" data-place-focus="${signal.placeKey}" type="button">Show ${signal.place} on the map</button>
@@ -388,21 +424,25 @@ export function createRenderer({ root, state, atlasBuild, atlasFeed, atlasMap, a
   function renderStreamItem(item, selected, focusPlaceKey) {
     const active = selected && item.id === selected.id ? "is-selected" : "";
     const focus = focusPlaceKey && item.placeKey === focusPlaceKey ? "is-focused" : "";
+    const type = item.type;
+
+    const timeRef = type === "event" && item.startTime ? item.startTime : item.publishedAt;
+    const blurb = item.summary;
 
     return `
-      <article class="stream-item ${active} ${focus}">
+      <article class="stream-item stream-item--${type} ${active} ${focus}">
         <button class="stream-item__button" data-select-signal="${item.id}" data-place-key="${item.placeKey}" type="button">
           <div class="stream-item__top">
             <span>${item.source}</span>
-            <time datetime="${item.publishedAt}">${formatRelativeDate(item.publishedAt)}</time>
+            <time datetime="${timeRef}">${formatRelativeDate(timeRef)}</time>
           </div>
           <strong>${item.title}</strong>
-          <p>${item.whyLocal}</p>
+          <p>${blurb}</p>
           <div class="stream-item__meta">
             <span class="place-pill">${PLACE_CODES[item.placeKey] || "NOLA"}</span>
-            <span>${item.place}</span>
+            <span>${item.venue || item.place}</span>
             <span>${labelForGroupValue("window", windowBucket(item))}</span>
-            <span>${labelForGroupValue("family", item.sourceFamily)}</span>
+            <span class="type-pill type-pill--${type}">${labelForGroupValue("type", type)}</span>
           </div>
         </button>
         ${renderReactionRow(item)}
@@ -411,9 +451,10 @@ export function createRenderer({ root, state, atlasBuild, atlasFeed, atlasMap, a
   }
 
   function render() {
-    const feed = getFilteredFeed({ feed: atlasFeed, state });
-    const selected = selectedSignal({ items: feed, state });
-    const placePressureRows = placeRows({ items: feed, atlasMap });
+    const spec = atlasSpecs?.[state.lens];
+    const feed = graph.query({ lens: state.lens, filters: state.filters, specs: atlasSpecs, focusPlace: state.focusPlace });
+    const selected = graph.selected({ items: feed, state });
+    const placePressureRows = graph.placePressure({ items: feed });
     const hasPinnedPlace = Boolean(state.focusPlace || state.selectedId);
     const focusPlaceKey =
       state.focusPlace ||
@@ -422,11 +463,11 @@ export function createRenderer({ root, state, atlasBuild, atlasFeed, atlasMap, a
       (selected ? selected.placeKey : "") ||
       "";
     const nowCount = feed.filter((item) => windowBucket(item) === "now").length;
-    const sourceRows = rowsByField(feed, "source").slice(0, 7);
-    const familyRows = rowsByField(feed, "sourceFamily", groupByKey("family").labels);
-    const sectionPanels = sectionData({ items: feed, lens: state.lens });
+    const sourceRows = graph.rowsByField(feed, "source").slice(0, 7);
+    const typeRows = graph.rowsByField(feed, "type", groupByKey("type").labels);
+    const sectionPanels = graph.sections({ spec, items: feed });
     const topPlace = placePressureRows[0];
-    const cultureWeight = cultureShare(feed);
+    const cultureWeight = graph.cultureShare(feed);
 
     root.innerHTML = `
       <div class="atlas-app">
@@ -444,7 +485,7 @@ export function createRenderer({ root, state, atlasBuild, atlasFeed, atlasMap, a
           </div>
 
           <div class="atlas-header__metrics">
-            ${renderMetricCard("Current view", currentSliceLabel(state), signalTitle({ items: feed, lens: state.lens, atlasMap }))}
+            ${renderMetricCard("Current view", currentSliceLabel(state), graph.signalTitle({ items: feed, lensLabel: lensByKey(state.lens).label }))}
             ${renderMetricCard("Culture share", `${cultureWeight}%`, "Music, nightlife, neighborhood writing, and food are still carrying most of the stack.")}
             ${renderMetricCard("Now", String(nowCount), "Items happening now or within the next 72 hours stay in the foreground.")}
             ${renderMetricCard("Busiest area", topPlace ? topPlace.label : "No area", topPlace ? `${topPlace.count} visible items are tied to this area.` : "No area survives the current filters.")}
@@ -461,7 +502,7 @@ export function createRenderer({ root, state, atlasBuild, atlasFeed, atlasMap, a
                   <div class="micro-label">Map / New Orleans core</div>
                   <h2>Where attention is clustering.</h2>
                 </div>
-                <p>${hasPinnedPlace ? `${focusPlaceLabel(focusPlaceKey, atlasMap)} is highlighted. Click another area or story to move the map.` : `${focusPlaceLabel(focusPlaceKey, atlasMap)} is leading this view. Click a story or a neighborhood to pin the map and feed together.`}</p>
+                <p>${hasPinnedPlace ? `${graph.placeLabel(focusPlaceKey)} is highlighted. Click another area or story to move the map.` : `${graph.placeLabel(focusPlaceKey)} is leading this view. Click a story or a neighborhood to pin the map and feed together.`}</p>
               </div>
 
               <div class="map-toolbar">
@@ -535,7 +576,7 @@ export function createRenderer({ root, state, atlasBuild, atlasFeed, atlasMap, a
               <div class="field-grid">
                 <section>
                   <div class="micro-label">Source types</div>
-                  <div class="row-bar-list">${renderRowBars(familyRows)}</div>
+                  <div class="row-bar-list">${renderRowBars(typeRows)}</div>
                 </section>
                 <section>
                   <div class="micro-label">Publications</div>
@@ -544,12 +585,12 @@ export function createRenderer({ root, state, atlasBuild, atlasFeed, atlasMap, a
               </div>
 
               <div class="field-notes">
-                ${familyRows
+                ${typeRows
                   .map(
                     (row) => `
                       <article>
                         <span>${row.label}</span>
-                        <p>${SOURCE_NOTES[row.value] || "Local source material is being normalized into the same feed."}</p>
+                        <p>${TYPE_NOTES[row.value] || "Local source material is being normalized into the same feed."}</p>
                       </article>
                     `
                   )

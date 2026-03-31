@@ -1,0 +1,22 @@
+digraph data_flow {
+  rankdir=LR;
+  graph [fontname="Helvetica" fontsize=12 bgcolor="#ffffff" pad=0.4];
+  node  [fontname="Helvetica" fontsize=11 style=filled fillcolor="#f5f5f5" color="#333333"];
+  edge  [fontname="Helvetica" fontsize=10 color="#555555"];
+
+  raw      [label="signal-atlas-data.js\natlasBuild / atlasFeed / atlasMap" shape=cylinder fillcolor="#dce8f0"];
+  specs    [label="LENS_SPECS\nsrc/schema/lens-specs.js\n\ninclude · order · sections[]" shape=note fillcolor="#ede0f5"];
+  agraph   [label="createAtlasGraph()\nsrc/atlas-graph.js\n\nprojects + indexes feed\nat module load time" shape=box fillcolor="#fff3cd"];
+  query    [label="graph.query()\nlens · filters · specs · focusPlace\n→ type-gated, sorted feed" shape=box fillcolor="#d4edda"];
+  sections [label="graph.sections()\ndeclarative section filters\ntype / window / places" shape=box fillcolor="#d4edda"];
+  render   [label="createRenderer()\ntype-branched cards\nEvent · Source · Listing" shape=box fillcolor="#fff3cd"];
+  ui       [label="Browser DOM" shape=ellipse fillcolor="#dce8f0"];
+
+  raw    -> agraph  [label="atlasFeed + atlasMap"];
+  specs  -> query   [label="spec.include\n+ sections"];
+  agraph -> query   [label="projected items"];
+  query  -> sections [label="filtered feed"];
+  query  -> render;
+  sections -> render [label="resolved panels"];
+  render -> ui;
+}

@@ -1,0 +1,62 @@
+digraph item_types {
+  rankdir=LR;
+  graph [fontname="Helvetica" fontsize=12 bgcolor="#ffffff" pad=0.5];
+  node  [fontname="Helvetica" fontsize=11 style=filled color="#333333"];
+  edge  [fontname="Helvetica" fontsize=10 color="#555555"];
+
+  subgraph cluster_graph {
+    label="Atlas Graph Ontology  (atlas_graph.ttl)";
+    style=dashed; color="#888888"; fontsize=11;
+    GEvent  [label="Event\nScheduled · Tentative\nPostponed · Canceled\nMoved · Completed" shape=box fillcolor="#c8e6c9"];
+    GVenue  [label="Venue\n→ Neighborhood\n→ City" shape=box fillcolor="#c8e6c9"];
+    GAgent  [label="Agent\nPerson · Group\nOrganization" shape=box fillcolor="#c8e6c9"];
+    GPlace  [label="Neighborhood\nDistrict · City\nRegion · AbstractPlace" shape=box fillcolor="#c8e6c9"];
+  }
+
+  subgraph cluster_harvest {
+    label="Harvest Layer  (event_harvest.schema.json)";
+    style=dashed; color="#888888"; fontsize=11;
+    HRecord [label="EventHarvestRecord\nsource · event · participants\ntime · location · media" shape=box fillcolor="#fff9c4"];
+  }
+
+  subgraph cluster_proj {
+    label="Projection Layer  (src/schema/projection.js)";
+    style=dashed; color="#888888"; fontsize=11;
+    PFeed [label="projectFeed()\nforces raw atlasFeed\ninto graph-aligned schema" shape=box fillcolor="#ffe0b2"];
+  }
+
+  subgraph cluster_types {
+    label="UI Item Types";
+    style=filled; fillcolor="#f8f8f8"; color="#aaaaaa"; fontsize=11;
+    TEvent   [label="event\ntype · title · summary\nstartTime · endTime\nvenue · placeKey\nstatus · participants[]\ntags[] · refs[]" shape=box fillcolor="#a5d6a7"];
+    TSource  [label="source\ntype · title · summary\npublishedAt · placeKey\nsourceId · sourceScore\ntags[] · refs[]" shape=box fillcolor="#90caf9"];
+    TListing [label="listing\ntype · title · summary\nplaceKey · venue\nsourceId · sourceScore\ntags[] · refs[]" shape=box fillcolor="#ce93d8"];
+  }
+
+  subgraph cluster_sources {
+    label="Current Data Sources";
+    style=dashed; color="#aaaaaa"; fontsize=11;
+    Slivewire [label="livewire\n(WWOZ)" shape=note fillcolor="#f5f5f5"];
+    Ssubstack [label="substack" shape=note fillcolor="#f5f5f5"];
+    Snewsroom [label="newsroom" shape=note fillcolor="#f5f5f5"];
+    Smagazine [label="magazine" shape=note fillcolor="#f5f5f5"];
+  }
+
+  GEvent  -> TEvent   [label="projects to" style=dashed];
+  GVenue  -> TEvent   [label="venue field" style=dashed];
+  GAgent  -> TEvent   [label="participants[]" style=dashed];
+  GPlace  -> TEvent   [label="placeKey" style=dashed];
+  HRecord -> PFeed    [label="raw input"];
+  PFeed   -> TEvent;
+  PFeed   -> TSource;
+  PFeed   -> TListing;
+
+  Slivewire -> TEvent   [label="SOURCE_TYPE_MAP" color="#999999" style=dotted];
+  Ssubstack -> TSource  [label="SOURCE_TYPE_MAP" color="#999999" style=dotted];
+  Snewsroom -> TSource  [label="SOURCE_TYPE_MAP" color="#999999" style=dotted];
+  Smagazine -> TSource  [label="SOURCE_TYPE_MAP" color="#999999" style=dotted];
+
+  TEvent  -> TSource  [label="refs[]" style=dashed color="#aaaaaa"];
+  TSource -> TEvent   [label="refs[]" style=dashed color="#aaaaaa"];
+  TListing -> TEvent  [label="refs[]" style=dashed color="#aaaaaa"];
+}

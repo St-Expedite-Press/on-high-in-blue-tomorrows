@@ -1,8 +1,11 @@
 import { atlasBuild, atlasFeed, atlasMap } from "./signal-atlas-data.js";
-import { getFilteredFeed } from "./src/ui/filters.js";
+import { createAtlasGraph } from "./src/atlas-graph.js";
 import { createMapController } from "./src/ui/map.js";
 import { createRenderer } from "./src/ui/render.js";
+import { LENS_SPECS } from "./src/schema/lens-specs.js";
 import { createAppState, reactionStateKey, resetFilters, syncUrl } from "./src/ui/state.js";
+
+const graph = createAtlasGraph({ atlasFeed, atlasMap });
 
 const root = document.getElementById("app");
 const state = createAppState(window.location.search);
@@ -12,8 +15,9 @@ const renderer = createRenderer({
   root,
   state,
   atlasBuild,
-  atlasFeed,
+  graph,
   atlasMap,
+  atlasSpecs: LENS_SPECS,
   applyMapTransform: mapController.applyMapTransform,
 });
 
@@ -95,9 +99,9 @@ function handleRootClick(event) {
       return;
     }
 
-    const feed = getFilteredFeed({ feed: atlasFeed, state });
+    const filteredFeed = graph.query({ lens: state.lens, filters: state.filters, specs: LENS_SPECS, focusPlace: "" });
     state.focusPlace = nextPlace;
-    const placeSignal = feed.find((item) => item.placeKey === nextPlace);
+    const placeSignal = filteredFeed.find((item) => item.placeKey === nextPlace);
     state.selectedId = placeSignal ? placeSignal.id : "";
     render();
     return;

@@ -9,31 +9,33 @@ export const PLACE_CODES = {
   citywide: "CTY",
 };
 
-export const CATEGORY_TAXONOMY = {
-  music: { label: "Music", culture: true },
-  nightlife: { label: "Nightlife", culture: true },
-  neighborhood: { label: "Neighborhood", culture: true },
-  civic: { label: "Civic", culture: false },
-  food: { label: "Food", culture: true },
+// Three first-class item types derived from the event graph.
+// Source and Listing will eventually be backed by graph node types;
+// for now they are projection-layer constructs.
+export const ITEM_TYPES = {
+  event:   { label: "Event" },
+  source:  { label: "Source" },
+  listing: { label: "Listing" },
 };
 
-export const SOURCE_FAMILY_TAXONOMY = {
-  livewire: { label: "WWOZ" },
-  substack: { label: "Substack" },
-  newsroom: { label: "Newsroom" },
-  magazine: { label: "Magazine" },
+// Maps source family to item type. Per-source overrides live in the projection layer.
+export const SOURCE_TYPE_MAP = {
+  livewire: "event",
+  substack: "source",
+  newsroom: "source",
+  magazine: "source",
 };
 
 export const WINDOW_TAXONOMY = {
-  all: { label: "All" },
-  now: { label: "Now" },
+  all:   { label: "All" },
+  now:   { label: "Now" },
   later: { label: "Later" },
 };
 
 export const RUNTIME_WINDOW_BUCKETS = {
-  live: "now",
-  "72h": "now",
-  week: "later",
+  live:    "now",
+  "72h":   "now",
+  week:    "later",
   archive: "later",
 };
 
@@ -58,18 +60,20 @@ export const HERO_LENSES = [
 ];
 
 export const REACTION_TYPES = [
-  { key: "track", label: "Track" },
-  { key: "go", label: "Go" },
-  { key: "alert", label: "Heads-up" },
+  { key: "track",  label: "Track" },
+  { key: "go",     label: "Go" },
+  { key: "alert",  label: "Heads-up" },
   { key: "useful", label: "Useful" },
   { key: "verify", label: "Verify" },
 ];
 
-export const SOURCE_NOTES = {
-  livewire: "WWOZ is the fastest read on what's live tonight.",
-  substack: "Independent local writers add neighborhood texture and scene memory.",
-  newsroom: "Local reporting keeps civic pressure grounded in place.",
-  magazine: "Food and culture coverage shows where the city drifts after work.",
+// Graph entity types that items can reference via refs[].
+export const GRAPH_ENTITY_TYPES = ["event", "venue", "agent", "place", "source", "listing"];
+
+export const TYPE_NOTES = {
+  event:   "Things happening at a place and time — performances, gatherings, openings.",
+  source:  "Articles, newsletters, and reporting that cover or reference local events and places.",
+  listing: "Standing offers — jobs, services, rentals, and practical asks.",
 };
 
 export const MAP_CONFIG = {
@@ -81,13 +85,7 @@ export const MAP_CONFIG = {
   doubleClickStep: 1.12,
 };
 
-export const ENTITY_TYPES = ["person", "venue", "organization", "topic"];
 export const PLACE_KEYS = Object.keys(PLACE_CODES);
-export const CULTURE_CATEGORIES = new Set(
-  Object.entries(CATEGORY_TAXONOMY)
-    .filter(([, value]) => value.culture)
-    .map(([key]) => key)
-);
 
 export const FILTER_GROUPS = [
   {
@@ -95,26 +93,16 @@ export const FILTER_GROUPS = [
     field: "window",
     label: "When",
     options: Object.keys(WINDOW_TAXONOMY),
-    labels: Object.fromEntries(Object.entries(WINDOW_TAXONOMY).map(([key, value]) => [key, value.label])),
+    labels: Object.fromEntries(Object.entries(WINDOW_TAXONOMY).map(([k, v]) => [k, v.label])),
   },
   {
-    key: "category",
-    field: "category",
-    label: "Topic",
-    options: ["all", ...Object.keys(CATEGORY_TAXONOMY)],
+    key: "type",
+    field: "type",
+    label: "Type",
+    options: ["all", ...Object.keys(ITEM_TYPES)],
     labels: {
       all: "All",
-      ...Object.fromEntries(Object.entries(CATEGORY_TAXONOMY).map(([key, value]) => [key, value.label])),
-    },
-  },
-  {
-    key: "family",
-    field: "sourceFamily",
-    label: "Source",
-    options: ["all", ...Object.keys(SOURCE_FAMILY_TAXONOMY)],
-    labels: {
-      all: "All",
-      ...Object.fromEntries(Object.entries(SOURCE_FAMILY_TAXONOMY).map(([key, value]) => [key, value.label])),
+      ...Object.fromEntries(Object.entries(ITEM_TYPES).map(([k, v]) => [k, v.label])),
     },
   },
 ];

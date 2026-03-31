@@ -18,8 +18,7 @@ export function createAppState(search = window.location.search) {
     lens: readLens(params),
     filters: {
       window: readFilter(params, "window"),
-      category: readFilter(params, "category"),
-      family: readFilter(params, "family"),
+      type: readFilter(params, "type"),
     },
     selectedId: params.get("signal") || "",
     focusPlace: params.get("place") || "",
@@ -39,8 +38,7 @@ export function currentFilters(state, overrides = {}) {
   return {
     lens: Object.prototype.hasOwnProperty.call(overrides, "lens") ? overrides.lens : state.lens,
     window: Object.prototype.hasOwnProperty.call(overrides, "window") ? overrides.window : state.filters.window,
-    category: Object.prototype.hasOwnProperty.call(overrides, "category") ? overrides.category : state.filters.category,
-    family: Object.prototype.hasOwnProperty.call(overrides, "family") ? overrides.family : state.filters.family,
+    type: Object.prototype.hasOwnProperty.call(overrides, "type") ? overrides.type : state.filters.type,
   };
 }
 
@@ -64,5 +62,5 @@ export function syncUrl(state, pathname = window.location.pathname) {
 }
 
 export function resetFilters(state) {
-  state.filters = { window: "all", category: "all", family: "all" };
+  state.filters = { window: "all", type: "all" };
 }
