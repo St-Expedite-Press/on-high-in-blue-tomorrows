@@ -1,0 +1,51 @@
+digraph place_system {
+  rankdir=LR;
+  graph [fontname="Helvetica" fontsize=14 bgcolor="#ffffff" pad=0.5 label="Signal Atlas — New Orleans Place System" labelloc="t"];
+  node  [fontname="Helvetica" fontsize=10 style=filled color="#333333"];
+  edge  [fontname="Helvetica" fontsize=9 color="#555555"];
+
+  subgraph cluster_graph {
+    label="atlas_graph.ttl  (graph individual)"; style=dashed; color="#888888";
+    gBywater    [label=":Bywater\nNeighborhood"  shape=box fillcolor="#D1FAE5"];
+    gMarigny    [label=":Marigny\nNeighborhood"  shape=box fillcolor="#D1FAE5"];
+    gFrenchman  [label=":Frenchman\nDistrict"    shape=box fillcolor="#FEF3C7"];
+    gStClaude   [label=":StClaude\nNeighborhood" shape=box fillcolor="#D1FAE5"];
+    gCBD        [label=":CBD\nNeighborhood"      shape=box fillcolor="#D1FAE5"];
+    gWarehouse  [label=":Warehouse\nNeighborhood" shape=box fillcolor="#D1FAE5"];
+    gRiverfront [label=":Riverfront\nNeighborhood" shape=box fillcolor="#D1FAE5"];
+    gCitywide   [label=":Citywide\nAbstractPlace" shape=box fillcolor="#E0F2FE"];
+  }
+
+  subgraph cluster_slug {
+    label="skos:notation  (UI slug)"; style=dashed; color="#888888";
+    sBy [label="\"bywater\""    shape=ellipse fillcolor="#f5f5f5"];
+    sMr [label="\"marigny\""    shape=ellipse fillcolor="#f5f5f5"];
+    sFr [label="\"frenchman\""  shape=ellipse fillcolor="#f5f5f5"];
+    sSt [label="\"st-claude\""  shape=ellipse fillcolor="#f5f5f5"];
+    sCB [label="\"cbd\""        shape=ellipse fillcolor="#f5f5f5"];
+    sWh [label="\"warehouse\""  shape=ellipse fillcolor="#f5f5f5"];
+    sRv [label="\"riverfront\"" shape=ellipse fillcolor="#f5f5f5"];
+    sCt [label="\"citywide\""   shape=ellipse fillcolor="#f5f5f5"];
+  }
+
+  subgraph cluster_ui {
+    label="UI display  (PLACE_CODES)"; style=dashed; color="#888888";
+    cBy [label="BYW" shape=box fillcolor="#dce8f0"];
+    cMr [label="MRG" shape=box fillcolor="#dce8f0"];
+    cFr [label="FRN" shape=box fillcolor="#dce8f0"];
+    cSt [label="STC" shape=box fillcolor="#dce8f0"];
+    cCB [label="CBD" shape=box fillcolor="#dce8f0"];
+    cWh [label="WHS" shape=box fillcolor="#dce8f0"];
+    cRv [label="RVR" shape=box fillcolor="#dce8f0"];
+    cCt [label="CTY" shape=box fillcolor="#dce8f0"];
+  }
+
+  gBywater    -> sBy -> cBy;
+  gMarigny    -> sMr -> cMr;
+  gFrenchman  -> sFr -> cFr;
+  gStClaude   -> sSt -> cSt;
+  gCBD        -> sCB -> cCB;
+  gWarehouse  -> sWh -> cWh;
+  gRiverfront -> sRv -> cRv;
+  gCitywide   -> sCt -> cCt;
+}
