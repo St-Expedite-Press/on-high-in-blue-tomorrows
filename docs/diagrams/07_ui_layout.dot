@@ -1,0 +1,33 @@
+digraph ui_layout {
+  rankdir=TB;
+  graph [fontname="Helvetica" fontsize=13 bgcolor="#ffffff" pad=0.5 label="Signal Atlas — UI Panel Layout" labelloc="t"];
+  node  [fontname="Helvetica" fontsize=10 style=filled color="#333333" shape=box];
+  edge  [fontname="Helvetica" fontsize=9 color="#888888"];
+
+  header [label="HEADER\n────────────────────────────────────\nLogo  ·  tagline  ·  build timestamp\nMetric cards: signal title · culture share\n              source mix · activity" fillcolor="#DBEAFE"];
+
+  herobar [label="HERO BAR\n────────────────────────────────────\nLens selector: World · Local · Classifieds\nActive lens note + item counts" fillcolor="#ede0f5"];
+
+  subgraph cluster_main {
+    label="Main column"; style=filled; fillcolor="#f8fffe"; color="#aaaaaa";
+    map [label="MAP PANEL\n─────────────────────\nToolbar: zoom · fit · stats\nSVG: 642 parish polygons\n     neighborhood markers\n     route lines to hot spots\nFooter: activity bars\n        place detail mini-cards" fillcolor="#D1FAE5"];
+    sections [label="SECTION PANELS  (×3 per lens)\n─────────────────────────────────\nSection title + description\nGrid of signal cards\n(filtered by type · window · place)" fillcolor="#D1FAE5"];
+  }
+
+  subgraph cluster_side {
+    label="Side column"; style=filled; fillcolor="#fffff8"; color="#aaaaaa";
+    selected [label="SELECTED SIGNAL\n─────────────────────\nFull detail: title · source\nlocation · when · who\nsummary · status\nReaction bar (5 reactions)\nActions: map · open source" fillcolor="#FEF3C7"];
+    stream [label="STREAM\n─────────────────────\nScrollable list of all items\nHighlights selected item\nFocuses items in active place\nCompact card per item" fillcolor="#FEF3C7"];
+    field [label="FIELD ANALYSIS\n─────────────────────\nType breakdown bar chart\nSource mix bar chart\n(publications + counts)" fillcolor="#FEF3C7"];
+  }
+
+  filters [label="FILTER BAR\n────────────────────────────────────\nWhen: All · Now · Later  (with counts)\nType: All · Event · Source · Listing\nActive slice summary  ·  Reset button" fillcolor="#f5f5f5"];
+
+  header  -> herobar  [style=invis];
+  herobar -> map      [style=invis];
+  herobar -> selected [style=invis];
+  map     -> sections [style=invis];
+  sections -> filters [style=invis];
+  selected -> stream  [style=invis];
+  stream   -> field   [style=invis];
+}

@@ -1,42 +1,41 @@
 digraph lens_specs {
   rankdir=TB;
-  graph [fontname="Helvetica" fontsize=12 bgcolor="#ffffff" pad=0.5];
+  graph [fontname="Helvetica" fontsize=13 bgcolor="#ffffff" pad=0.5 label="Signal Atlas — Lens System" labelloc="t"];
   node  [fontname="Helvetica" fontsize=10 style=filled color="#333333"];
   edge  [fontname="Helvetica" fontsize=10 color="#555555"];
 
-  SPECS [label="LENS_SPECS\nsrc/schema/lens-specs.js\n\nAuthoritative render payload.\nDelivered to createRenderer()\nvia app.js → atlasSpecs." shape=box fontsize=12 fillcolor="#ede0f5" width=3];
+  SPECS [label="LENS_SPECS\nsrc/schema/lens-specs.js\n\nDelivered to createRenderer()\nvia app.js as atlasSpecs." shape=box fontsize=12 fillcolor="#ede0f5" width=3];
 
   subgraph cluster_world {
-    label="world lens"; style=filled; fillcolor="#e8f0fe"; color="#4a6fa5"; fontsize=11;
+    label="world  — read the city from the outside in"; style=filled; fillcolor="#e8f0fe"; color="#4a6fa5"; fontsize=11;
     Wspec [label="include: [source, event]\norder: sourceScore desc" shape=box fillcolor="#c5cae9"];
-    Ws1 [label="world-sources\ntype: source" shape=note fillcolor="#e8eaf6"];
-    Ws2 [label="world-citywide\ntype: event\nplaces: [citywide, cbd, riverfront]" shape=note fillcolor="#e8eaf6"];
-    Ws3 [label="world-later\nwindow: later" shape=note fillcolor="#e8eaf6"];
+    Ws1 [label="In the news\ntype: source" shape=note fillcolor="#e8eaf6"];
+    Ws2 [label="Citywide events\ntype: event\nplaces: [citywide, cbd, riverfront]" shape=note fillcolor="#e8eaf6"];
+    Ws3 [label="Coming up\nwindow: later" shape=note fillcolor="#e8eaf6"];
     Wspec -> Ws1; Wspec -> Ws2; Wspec -> Ws3;
   }
 
   subgraph cluster_local {
-    label="local lens"; style=filled; fillcolor="#e8f5e9"; color="#388e3c"; fontsize=11;
+    label="local  — neighborhood texture and cultural motion"; style=filled; fillcolor="#e8f5e9"; color="#388e3c"; fontsize=11;
     Lspec [label="include: [event, source]\norder: sourceScore desc" shape=box fillcolor="#c8e6c9"];
-    Ls1 [label="local-tonight\ntype: event  ·  window: now" shape=note fillcolor="#f1f8e9"];
-    Ls2 [label="local-writing\ntype: source\nplaces: [bywater, marigny,\nfrenchmen, st-claude]" shape=note fillcolor="#f1f8e9"];
-    Ls3 [label="local-later\ntype: event  ·  window: later" shape=note fillcolor="#f1f8e9"];
+    Ls1 [label="Tonight\ntype: event  ·  window: now" shape=note fillcolor="#f1f8e9"];
+    Ls2 [label="Neighborhood writing\ntype: source\nplaces: [bywater, marigny,\nfrenchman, st-claude]" shape=note fillcolor="#f1f8e9"];
+    Ls3 [label="Later this week\ntype: event  ·  window: later" shape=note fillcolor="#f1f8e9"];
     Lspec -> Ls1; Lspec -> Ls2; Lspec -> Ls3;
   }
 
   subgraph cluster_classifieds {
-    label="classifieds lens"; style=filled; fillcolor="#fff8e1"; color="#f57f17"; fontsize=11;
+    label="classifieds  — what people are passing around"; style=filled; fillcolor="#fff8e1"; color="#f57f17"; fontsize=11;
     Cspec [label="include: [event, listing, source]\norder: sourceScore desc" shape=box fillcolor="#ffe082"];
-    Cs1 [label="classifieds-live\ntype: event  ·  window: now" shape=note fillcolor="#fffde7"];
-    Cs2 [label="classifieds-listings\ntype: listing" shape=note fillcolor="#fffde7"];
-    Cs3 [label="classifieds-ahead\nwindow: later" shape=note fillcolor="#fffde7"];
+    Cs1 [label="Live now\ntype: event  ·  window: now" shape=note fillcolor="#fffde7"];
+    Cs2 [label="Listings\ntype: listing" shape=note fillcolor="#fffde7"];
+    Cs3 [label="Coming up\nwindow: later" shape=note fillcolor="#fffde7"];
     Cspec -> Cs1; Cspec -> Cs2; Cspec -> Cs3;
   }
 
   SPECS -> Wspec; SPECS -> Lspec; SPECS -> Cspec;
 
-  resolver [label="sectionData()\nsrc/ui/clusters.js\n\nApplies section filter\nto projected feed:\ntype · window · places" shape=box fillcolor="#fff3cd"];
-  Ws1 -> resolver [style=invis]; Ls1 -> resolver [style=invis]; Cs1 -> resolver [style=invis];
+  resolver [label="graph.sections()\nsrc/atlas-graph.js\n\nApplies section filter\nto projected feed:\ntype · window · places" shape=box fillcolor="#D1FAE5"];
   Wspec -> resolver [style=dashed color="#aaaaaa" label="spec.sections[]"];
   Lspec -> resolver [style=dashed color="#aaaaaa"];
   Cspec -> resolver [style=dashed color="#aaaaaa"];

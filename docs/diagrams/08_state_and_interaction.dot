@@ -1,0 +1,44 @@
+digraph state_flow {
+  rankdir=LR;
+  graph [fontname="Helvetica" fontsize=13 bgcolor="#ffffff" pad=0.5 label="Signal Atlas — State and Interaction" labelloc="t"];
+  node  [fontname="Helvetica" fontsize=10 style=filled color="#333333"];
+  edge  [fontname="Helvetica" fontsize=10 color="#555555"];
+
+  subgraph cluster_state {
+    label="App state  (createAppState)"; style=dashed; color="#888888"; fontsize=11;
+    lens        [label="lens\n\"local\" | \"world\"\n\"classifieds\"" shape=box fillcolor="#D1FAE5"];
+    filters_s   [label="filters\nwindow: all|now|later\ntype: all|event|source|listing" shape=box fillcolor="#D1FAE5"];
+    selectedId  [label="selectedId\nitem in focus" shape=box fillcolor="#D1FAE5"];
+    focusPlace  [label="focusPlace\nneighborhood pin\n(empty = auto)" shape=box fillcolor="#D1FAE5"];
+    reactions_s [label="reactions\n{itemId:key → bool}" shape=box fillcolor="#D1FAE5"];
+    mapState    [label="mapScale · mapX · mapY\ndragging" shape=box fillcolor="#D1FAE5"];
+  }
+
+  subgraph cluster_user {
+    label="User actions"; style=dashed; color="#888888"; fontsize=11;
+    aLens     [label="click lens button\n[data-lens]" shape=ellipse fillcolor="#f5f5f5"];
+    aFilter   [label="click filter chip\n[data-filter-key/value]" shape=ellipse fillcolor="#f5f5f5"];
+    aSignal   [label="click signal card\n[data-select-signal]" shape=ellipse fillcolor="#f5f5f5"];
+    aPlace    [label="click place marker\n[data-place-focus]" shape=ellipse fillcolor="#f5f5f5"];
+    aReaction [label="click reaction\n[data-reaction-item/key]" shape=ellipse fillcolor="#f5f5f5"];
+    aMap      [label="drag · scroll · buttons\n[data-map-viewport]" shape=ellipse fillcolor="#f5f5f5"];
+  }
+
+  syncUrl  [label="syncUrl(state)\nencodes to URL query params\n?lens=world&window=now" shape=box fillcolor="#dce8f0"];
+  render_n [label="render()\nfull DOM rewrite\napplyMapTransform()" shape=box fillcolor="#D1FAE5"];
+
+  aLens     -> lens       [label="state.lens = key"];
+  aFilter   -> filters_s  [label="state.filters[k] = v"];
+  aSignal   -> selectedId [label="state.selectedId = id"];
+  aPlace    -> focusPlace [label="state.focusPlace = key"];
+  aReaction -> reactions_s [label="toggle bool"];
+  aMap      -> mapState   [label="scale · pan"];
+
+  lens       -> syncUrl;
+  filters_s  -> syncUrl;
+  syncUrl    -> render_n;
+  selectedId -> render_n;
+  focusPlace -> render_n;
+  reactions_s -> render_n;
+  mapState   -> render_n [label="applyMapTransform only"];
+}

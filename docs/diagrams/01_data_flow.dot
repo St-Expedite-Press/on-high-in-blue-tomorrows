@@ -1,22 +1,40 @@
 digraph data_flow {
   rankdir=LR;
-  graph [fontname="Helvetica" fontsize=12 bgcolor="#ffffff" pad=0.4];
-  node  [fontname="Helvetica" fontsize=11 style=filled fillcolor="#f5f5f5" color="#333333"];
+  graph [fontname="Helvetica" fontsize=13 bgcolor="#ffffff" pad=0.5 label="Signal Atlas — Data Flow" labelloc="t"];
+  node  [fontname="Helvetica" fontsize=11 style=filled color="#333333"];
   edge  [fontname="Helvetica" fontsize=10 color="#555555"];
 
-  raw      [label="signal-atlas-data.js\natlasBuild / atlasFeed / atlasMap" shape=cylinder fillcolor="#dce8f0"];
-  specs    [label="LENS_SPECS\nsrc/schema/lens-specs.js\n\ninclude · order · sections[]" shape=note fillcolor="#ede0f5"];
-  agraph   [label="createAtlasGraph()\nsrc/atlas-graph.js\n\nprojects + indexes feed\nat module load time" shape=box fillcolor="#fff3cd"];
-  query    [label="graph.query()\nlens · filters · specs · focusPlace\n→ type-gated, sorted feed" shape=box fillcolor="#d4edda"];
-  sections [label="graph.sections()\ndeclarative section filters\ntype / window / places" shape=box fillcolor="#d4edda"];
-  render   [label="createRenderer()\ntype-branched cards\nEvent · Source · Listing" shape=box fillcolor="#fff3cd"];
-  ui       [label="Browser DOM" shape=ellipse fillcolor="#dce8f0"];
+  subgraph cluster_pipeline {
+    label="Build pipeline  (run manually)"; style=dashed; color="#888888"; fontsize=11;
+    py  [label="export_signals.py\nRDF ontology + mock data\n→ graph-native JSON" shape=box fillcolor="#FEF3C7"];
+    gen [label="pipeline/load-data.js\nreads signals.json\n→ regenerates data module" shape=box fillcolor="#FEF3C7"];
+    py -> gen [label="exports/signals.json"];
+  }
 
-  raw    -> agraph  [label="atlasFeed + atlasMap"];
-  specs  -> query   [label="spec.include\n+ sections"];
-  agraph -> query   [label="projected items"];
-  query  -> sections [label="filtered feed"];
-  query  -> render;
-  sections -> render [label="resolved panels"];
-  render -> ui;
+  subgraph cluster_data {
+    label="Data module  (static JS)"; style=dashed; color="#888888"; fontsize=11;
+    data [label="signal-atlas-data.js\natlasBuild · atlasFeed · atlasMap\n(generated — do not edit)" shape=cylinder fillcolor="#dce8f0"];
+  }
+
+  subgraph cluster_schema {
+    label="Schema  (src/schema/)"; style=dashed; color="#888888"; fontsize=11;
+    specs [label="LENS_SPECS\ninclude · order · sections[]" shape=note fillcolor="#ede0f5"];
+    tax   [label="atlas-taxonomy.js\nPLACE_CODES · FILTER_GROUPS\nHERO_LENSES · REACTION_TYPES" shape=note fillcolor="#ede0f5"];
+  }
+
+  subgraph cluster_runtime {
+    label="Runtime"; style=dashed; color="#888888"; fontsize=11;
+    agraph [label="createAtlasGraph()\nprojects + indexes feed" shape=box fillcolor="#D1FAE5"];
+    query  [label="graph.query()\nfilter · sort · section" shape=box fillcolor="#D1FAE5"];
+    render [label="createRenderer()\ntype-branched HTML" shape=box fillcolor="#D1FAE5"];
+    dom    [label="Browser DOM" shape=ellipse fillcolor="#dce8f0"];
+    agraph -> query;
+    query  -> render;
+    render -> dom;
+  }
+
+  gen   -> data  [label="writes"];
+  data  -> agraph [label="atlasFeed + atlasMap"];
+  specs -> query  [label="lens spec"];
+  tax   -> render [label="labels + codes"];
 }
