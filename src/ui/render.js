@@ -405,7 +405,6 @@ export function createRenderer({ root, state, atlasBuild, graph, atlasMap, atlas
           <span class="type-pill type-pill--${type}">${typeLabel}</span>
           <span>${labelForGroupValue("window", windowBucket(signal))}</span>
           ${statusBadge}
-          ${signal.tags.map((t) => `<span class="tag-chip">${t}</span>`).join("")}
         </div>
         <div class="selected-grid">
           ${timeGrid}

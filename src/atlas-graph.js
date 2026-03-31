@@ -51,7 +51,6 @@ function projectItem(raw) {
     window:       raw.window,
     status:       type === "event" ? (raw.status ?? "scheduled") : null,
     participants: raw.participants ?? [],
-    tags:         raw.tags ?? (raw.category ? [raw.category] : []),
     refs:         raw.refs ?? [],
   };
 }
