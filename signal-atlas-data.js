@@ -660,7 +660,7 @@ export const atlasMap = {
       "x": 137.4,
       "y": 548.6
     },
-    "frenchmen": {
+    "frenchman": {
       "label": "Frenchmen",
       "x": 111.0,
       "y": 539.5
@@ -746,7 +746,7 @@ export const atlasFeed = [
     "sourceId": "wwoz-livewire",
     "sourceFamily": "livewire",
     "category": "music",
-    "placeKey": "frenchmen",
+    "placeKey": "frenchman",
     "place": "Frenchmen",
     "window": "live",
     "state": "live",
@@ -764,7 +764,7 @@ export const atlasFeed = [
     "sourceId": "wwoz-livewire",
     "sourceFamily": "livewire",
     "category": "music",
-    "placeKey": "frenchmen",
+    "placeKey": "frenchman",
     "place": "Frenchmen",
     "window": "live",
     "state": "live",
@@ -836,7 +836,7 @@ export const atlasFeed = [
     "sourceId": "wwoz-livewire",
     "sourceFamily": "livewire",
     "category": "music",
-    "placeKey": "frenchmen",
+    "placeKey": "frenchman",
     "place": "Frenchmen",
     "window": "live",
     "state": "live",
@@ -854,7 +854,7 @@ export const atlasFeed = [
     "sourceId": "up-all-night",
     "sourceFamily": "substack",
     "category": "nightlife",
-    "placeKey": "frenchmen",
+    "placeKey": "frenchman",
     "place": "Frenchmen",
     "window": "week",
     "state": "tracked",
@@ -926,7 +926,7 @@ export const atlasFeed = [
     "sourceId": "up-all-night",
     "sourceFamily": "substack",
     "category": "nightlife",
-    "placeKey": "frenchmen",
+    "placeKey": "frenchman",
     "place": "Frenchmen",
     "window": "archive",
     "state": "stale",
