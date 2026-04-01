@@ -561,6 +561,34 @@ button {
   stroke-width: 0.85;
 }
 
+/* Named GNOCDC neighborhood polygons */
+.atlas-map__neighborhood {
+  cursor: default;
+}
+.atlas-map__neighborhood[data-place-focus] {
+  cursor: pointer;
+}
+.atlas-map__neighborhood path {
+  fill: rgba(255, 255, 255, 0.03);
+  stroke: rgba(128, 160, 224, 0.22);
+  stroke-width: 0.9;
+  transition: fill 0.15s ease, stroke 0.15s ease;
+}
+.atlas-map__neighborhood.is-active path {
+  fill: rgba(130, 200, 255, 0.11);
+  stroke: rgba(128, 190, 255, 0.4);
+  stroke-width: 1.1;
+}
+.atlas-map__neighborhood.is-focus path {
+  fill: rgba(243, 255, 56, 0.13);
+  stroke: rgba(243, 255, 56, 0.55);
+  stroke-width: 1.4;
+}
+.atlas-map__neighborhood[data-place-focus]:hover path {
+  fill: rgba(130, 200, 255, 0.18);
+  stroke: rgba(128, 190, 255, 0.6);
+}
+
 .atlas-map__routes path {
   fill: none;
   stroke: var(--accent);

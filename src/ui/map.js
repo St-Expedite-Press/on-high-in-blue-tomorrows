@@ -199,6 +199,27 @@ export function renderMap({ items, focusPlaceKey, atlasMap }) {
     })
     .join("");
 
+  // Build named neighborhood polygons from GNOCDC data if available
+  const neighborhoodMarkup = atlasMap.neighborhoods
+    ? atlasMap.neighborhoods
+        .map((n) => {
+          const isFocus = n.id === focusPlaceKey || n.placeKey === focusPlaceKey;
+          const count = markerCounts.get(n.id) || markerCounts.get(n.placeKey) || 0;
+          const hasItems = count > 0;
+          const cls = [
+            "atlas-map__neighborhood",
+            hasItems ? "is-active" : "is-idle",
+            isFocus ? "is-focus" : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
+          const paths = n.d.map((d) => `<path d="${d}"></path>`).join("");
+          const focusAttr = n.placeKey ? `data-place-focus="${n.placeKey}"` : "";
+          return `<g class="${cls}" ${focusAttr} aria-label="${n.label}">${paths}</g>`;
+        })
+        .join("")
+    : atlasMap.paths.map((path) => `<path d="${path}"></path>`).join("");
+
   return `
     <svg class="atlas-map-svg" viewBox="${atlasMap.viewBox}" role="img" aria-label="Signal Atlas map of New Orleans source pressure">
       <defs>
@@ -208,7 +229,7 @@ export function renderMap({ items, focusPlaceKey, atlasMap }) {
       </defs>
       <rect width="100%" height="100%" fill="url(#atlas-grid)"></rect>
       <g class="atlas-map__field">
-        ${atlasMap.paths.map((path) => `<path d="${path}"></path>`).join("")}
+        ${neighborhoodMarkup}
       </g>
       <g class="atlas-map__routes">${routeMarkup}</g>
       <g class="atlas-map__markers">${markerMarkup}</g>

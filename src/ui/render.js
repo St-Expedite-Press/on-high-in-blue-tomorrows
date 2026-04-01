@@ -513,7 +513,7 @@ export function createRenderer({ root, state, atlasBuild, graph, atlasMap, atlas
                 </div>
                 <div class="map-toolbar__right">
                   <span class="dock-pill" data-map-zoom>${Math.round(state.mapScale * 100)}%</span>
-                  <span class="dock-pill">${atlasMap.paths.length} polygons</span>
+                  <span class="dock-pill">${atlasMap.neighborhoods ? atlasMap.neighborhoods.length + " neighborhoods" : atlasMap.paths.length + " polygons"}</span>
                   <span class="dock-pill">${feed.length} visible items</span>
                 </div>
               </div>
