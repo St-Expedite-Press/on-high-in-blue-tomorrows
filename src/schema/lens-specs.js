@@ -28,7 +28,7 @@ export const LENS_SPECS = {
         id: "world-citywide",
         title: "Citywide events",
         note: "Events operating at city scale rather than neighborhood scale.",
-        filter: { type: "event", places: ["citywide", "cbd", "riverfront"] },
+        filter: { type: "event", places: ["citywide", "cbd", "riverfront", "french-quarter"] },
         limit: 4,
       },
       {
@@ -56,7 +56,7 @@ export const LENS_SPECS = {
         id: "local-writing",
         title: "Neighborhood writing",
         note: "Local sources carrying scene memory and block-level texture.",
-        filter: { type: "source", places: ["bywater", "marigny", "frenchman", "st-claude"] },
+        filter: { type: "source", places: ["bywater", "marigny", "frenchman", "st-claude", "treme-lafitte", "mid-city", "garden-district", "irish-channel", "lower-garden-district", "lower-ninth-ward", "uptown"] },
         limit: 4,
       },
       {

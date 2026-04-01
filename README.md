@@ -2,7 +2,7 @@
 
 Signal Atlas is a local intelligence surface for New Orleans. It draws together live music listings, neighborhood writing, civic reporting, and food coverage — then organizes everything by place, time, and reading purpose so you can understand what the city is paying attention to right now.
 
-![Signal Atlas — Local lens](docs/screenshots/01_local_lens.png)
+![Signal Atlas — header with map](docs/screenshots/01_local_lens.png)
 
 ---
 
@@ -39,24 +39,32 @@ npm run pipeline
 
 ![Signal Atlas header](docs/screenshots/01_local_lens.png)
 
-The header answers: *what is the city paying attention to right now?*
+The header is a two-column layout. The left column holds the headline copy and a compact metrics strip; the right column holds the interactive map.
 
-**Metric cards** (top right, four panels):
+**Left column — copy and metrics:**
 
-| Card | What it shows |
+The large serif headline answers: *what is the city paying attention to right now?*
+
+Below the headline and build metadata, four compact metric items show the live data state:
+
+| Metric | What it shows |
 |---|---|
-| **Current view** | Which lens is active and what place is leading it |
-| **Culture share** | Percentage of the current feed that is events (vs. articles) |
+| **View** | Which lens is active |
+| **Culture** | Percentage of the current feed that is events |
 | **Now** | Count of items happening now or within 72 hours |
-| **Busiest area** | Neighborhood with the most tied items in the current view |
+| **Top area** | Neighborhood with the most tied items in the current view |
 
-The large serif headline beneath the build metadata is generated from the active data state — it names the source that is most actively shaping the feed in the current lens.
+**Right column — map:**
+
+The interactive map sits at the top of every view, above the fold. Controls (zoom in/out, fit, fullscreen) are docked above the viewport. The neighborhood polygon layer and marker dots update with every filter or lens change.
 
 ---
 
 ### Reading lenses
 
-![Signal Atlas — World lens](docs/screenshots/03_world_lens.png)
+| Local | World | Classifieds |
+|---|---|---|
+| ![Local lens](docs/screenshots/01_local_lens.png) | ![World lens](docs/screenshots/03_world_lens.png) | ![Classifieds lens](docs/screenshots/signal-atlas-classifieds.png) |
 
 The **lens selector** sits just below the header. There are three lenses. Each one is a different reading posture — a different answer to "what am I looking for?"
 
@@ -98,29 +106,35 @@ Each lens shows the same count (items matching that view) and has its own sectio
 
 ### The map
 
-The map is the spatial index for everything in the feed. It shows Orleans Parish drawn from TIGER/Line census geometry — 642 polygon paths covering the parish. Place markers (concentric circles with badges) sit on top at each neighborhood's centroid.
+The map is the spatial index for everything in the feed. It shows Orleans Parish at two resolution levels:
+
+1. **GNOCDC neighborhood polygons** — 72 named New Orleans neighborhoods from the Greater New Orleans Community Data Center, rendered as filled shapes. Neighborhoods linked to active feed items are highlighted; the focused neighborhood glows in accent yellow.
+2. **Primary place markers** — concentric circles with item-count badges sit at the geographic centroid of the eight primary feed places.
 
 **Reading the map:**
 
-- **Circle size** grows with the number of items tied to that place
+- **Circle size** on primary markers grows with the number of items tied to that place
 - **Badge** shows the exact item count
-- **Label** shows a three-letter code (BYW, FRN, STC, etc.) and the neighborhood name
-- **Route lines** (curved arcs) connect the anchor place to the next two or three busiest neighborhoods — a visual read of where energy is concentrated
+- **Neighborhood fill** darkens when a GNOCDC polygon has active items; brightens to yellow when focused
+- **Route lines** (curved arcs) connect the anchor place to the next two or three busiest neighborhoods
+- **Three-letter codes** (BYW, FRN, MRG, etc.) identify each primary place on card badges and map labels
 
 **Interacting with the map:**
 
-- Click a neighborhood marker to **pin that place** — the whole feed and section panels filter to items from that neighborhood
+- Click a neighborhood polygon or marker to **pin that place** — the whole feed and section panels filter to items from that neighborhood
 - Use **zoom buttons** (+/−), scroll wheel, or drag to navigate
 - **Fit** resets to the default view
 - Double-click zooms in by 12%
 
-The anchor place (the one with the most items in the current feed) is highlighted automatically. If you've pinned a specific neighborhood, that becomes the anchor and routes extend from it.
+The anchor place (the one with the most items in the current feed) is highlighted automatically. If you've pinned a specific neighborhood, that becomes the anchor.
 
 ![Place system](docs/diagrams/06_place_system.png)
 
 ---
 
 ### Signal cards and the feed
+
+![Signal cards and side panel](docs/screenshots/02_signal_selected.png)
 
 Each item in the feed appears as a **signal card**. Cards are type-branched — events, sources, and listings show different fields.
 
@@ -185,7 +199,7 @@ The **stream** is a compact scrollable list of all items in the current view, in
 
 ### Filters
 
-The filter bar sits at the bottom of the page.
+The filter bar sits directly below the lens selector, in the controls zone just beneath the header.
 
 **When:**
 - All — everything in the current lens
@@ -249,20 +263,43 @@ Listings are standing offers — jobs, rentals, services, asks. They carry an of
 
 ## Place system
 
-Eight places are recognized in the current dataset. Each has a three-letter display code used on the map and in cards.
+Signal Atlas recognizes two tiers of place. Both tiers share the same `placeKey` contract: `skos:notation` slugs in the ontology flow through the export pipeline and appear verbatim as `placeKey` on feed items and as keys in `atlasMap.markers`.
 
-| Neighborhood | Code | Type |
+### Primary places
+
+Eight primary places have dedicated map marker dots, three-letter display codes, and appear as place filters in lens sections. Four also have GNOCDC polygon data (polygon column).
+
+| Place | Code | Type | Polygon |
+|---|---|---|---|
+| Bywater | BYW | Neighborhood | yes |
+| Marigny | MRG | Neighborhood | yes |
+| St. Claude | STC | Neighborhood | yes |
+| CBD | CBD | Neighborhood | yes |
+| Warehouse | WHS | Neighborhood | — |
+| Riverfront | RVR | Neighborhood | — |
+| Frenchman | FRN | District | — |
+| Citywide | CTY | AbstractPlace | — |
+
+*Frenchman refers to the Frenchman Street cultural corridor, which sits within Marigny and is not a GNOCDC statistical neighborhood. Warehouse and Riverfront are custom-defined areas not covered by the GNOCDC shapefile.*
+
+### Secondary places
+
+Eight additional places are sourced from the GNOCDC Neighborhood Statistical Areas shapefile. They have polygon rendering on the map and appear in feed cards, but do not have dedicated marker dots.
+
+| Place | Code | GNOCDC label |
 |---|---|---|
-| Bywater | BYW | Neighborhood |
-| Marigny | MRG | Neighborhood |
-| St. Claude | STC | Neighborhood |
-| CBD | CBD | Neighborhood |
-| Warehouse | WHS | Neighborhood |
-| Riverfront | RVR | Neighborhood |
-| Frenchman | FRN | District |
-| Citywide | CTY | Abstract (no fixed location) |
+| French Quarter | FRQ | French Quarter |
+| Tremé-Lafitte | TRE | Treme-Lafitte |
+| Mid-City | MID | Mid-city |
+| Uptown | UPT | Uptown |
+| Garden District | GDN | Garden District |
+| Lower Garden District | LGD | Lower Garden District |
+| Lower Ninth Ward | L9W | Lower Ninth Ward |
+| Irish Channel | ICH | Irish Channel |
 
-Every item carries a `placeKey` matching one of these eight values. The map markers sit at the geographic centroid of each area. Citywide items appear at a fixed anchor point in the lower left of the map.
+### Passive neighborhoods
+
+The remaining 56 GNOCDC neighborhoods (Algiers Point, Broadmoor, Lakeview, etc.) are rendered as polygon shapes on the map for geographic context but are not yet connected to any feed items. They have `placeKey: null` in `gnocdc_neighborhoods.json`.
 
 ---
 
@@ -367,14 +404,13 @@ Four modules handle rendering and interaction:
 
 ![UI layout](docs/diagrams/07_ui_layout.png)
 
-The page is organized into six zones:
+The page is organized into five zones, from top to bottom:
 
-1. **Header** — headline, build metadata, four metric cards
-2. **Hero bar** — lens selector with item counts and active lens description
-3. **Map panel** (main column, top) — zoomable SVG map with markers, routes, and place detail footer
-4. **Section panels** (main column, below map) — three spec-driven content grids, one per section in the active lens
+1. **Header** — two columns: left holds headline copy and compact metrics strip; right holds the interactive map (always visible, above the fold)
+2. **Controls** — compact lens selector row (hero bar) + filter chips, directly below the header
+3. **Map footer** (main column, top) — activity bars by area, linked place detail
+4. **Section panels** (main column, below) — three spec-driven content grids, one per section in the active lens
 5. **Side column** — selected signal detail (top), stream list (middle), field analysis (bottom)
-6. **Filter bar** — When and Type filter chips with live counts
 
 ---
 

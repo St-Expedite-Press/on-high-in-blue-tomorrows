@@ -73,20 +73,18 @@ button {
 
 .atlas-header,
 .atlas-layout,
-.atlas-header__metrics,
 .source-grid,
 .field-grid,
 .selected-grid,
-.filters-grid,
-.panel--hero-bar,
-.hero-bar__segments {
+.filters-grid {
   display: grid;
 }
 
 .atlas-header {
-  grid-template-columns: minmax(0, 1.15fr) minmax(340px, 0.85fr);
+  grid-template-columns: minmax(0, 1fr) minmax(420px, 1.1fr);
   gap: 18px;
   margin-bottom: 14px;
+  align-items: stretch;
 }
 
 .atlas-header__copy,
@@ -110,6 +108,7 @@ button {
   display: grid;
   gap: 14px;
   min-width: 0;
+  align-content: start;
 }
 
 .micro-label,
@@ -181,71 +180,102 @@ button {
   font-size: 0.68rem;
 }
 
-.atlas-header__metrics {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+/* Map column in header */
+.atlas-header__map {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent 26%),
+    var(--panel-soft);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(14px);
+  padding: 14px;
+  min-height: 420px;
 }
 
-.metric-card {
+.atlas-header__map .map-toolbar {
+  margin-bottom: 10px;
+  flex-shrink: 0;
+}
+
+.atlas-header__map .atlas-map-viewport {
+  flex: 1;
+  height: auto;
+  min-height: 340px;
+}
+
+/* Compact metrics strip inside copy column */
+.header-metrics-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.metric-compact {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.metric-compact strong {
+  font-size: clamp(1rem, 1.6vw, 1.4rem);
+  line-height: 1;
+}
+
+.atlas-controls {
+  margin-bottom: 18px;
   display: grid;
   gap: 10px;
 }
 
-.metric-card strong {
-  font-size: clamp(1.7rem, 2vw, 2.4rem);
-  line-height: 0.92;
-}
-
-.metric-card p {
-  margin: 0;
-  font-size: 0.95rem;
-}
-
 .panel--filters {
-  margin-top: 18px;
   display: grid;
   gap: 16px;
 }
 
 .panel--hero-bar {
-  grid-template-columns: minmax(280px, 0.72fr) minmax(0, 1.28fr);
+  display: flex;
+  align-items: center;
   gap: 16px;
-  margin-bottom: 18px;
+  padding: 10px 14px;
 }
 
-.hero-bar__copy {
-  display: grid;
-  gap: 12px;
+.hero-bar__active {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
 }
 
-.hero-bar__copy h2 {
-  margin: 6px 0 0;
-  font-size: clamp(1.7rem, 2.8vw, 2.5rem);
-  line-height: 0.94;
-  letter-spacing: -0.04em;
+.hero-bar__active strong {
+  font-family: "Geist Mono", "Cascadia Code", monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 0.78rem;
+  color: var(--accent);
 }
 
-.hero-bar__copy p,
-.hero-segment small,
-.reaction-chip span {
+.hero-bar__note {
   color: var(--muted);
-}
-
-.hero-bar__copy p {
-  margin: 0;
-  max-width: 34ch;
+  font-size: 0.82rem;
+  max-width: 36ch;
 }
 
 .hero-bar__segments {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
 }
 
 .hero-segment {
-  display: grid;
+  display: inline-flex;
+  align-items: center;
   gap: 10px;
-  align-content: start;
-  padding: 14px;
+  padding: 8px 14px;
   text-align: left;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.03);
@@ -255,7 +285,6 @@ button {
 
 .hero-segment span,
 .hero-segment strong,
-.hero-segment small,
 .reaction-chip span,
 .reaction-chip strong {
   font-family: "Geist Mono", "Cascadia Code", monospace;
@@ -269,48 +298,12 @@ button {
 }
 
 .hero-segment strong {
-  font-size: clamp(1.35rem, 2vw, 1.95rem);
-  line-height: 0.92;
+  font-size: 1rem;
+  line-height: 1;
 }
 
-.hero-segment small {
-  font-size: 0.68rem;
-  line-height: 1.45;
-}
-
-.hero-segment__detail {
-  display: grid;
-  gap: 8px;
-  margin-top: 4px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(128, 160, 224, 0.16);
-}
-
-.hero-segment__detail em,
-.hero-segment__detail i {
-  font-style: normal;
-  font-family: "Geist Mono", "Cascadia Code", monospace;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-}
-
-.hero-segment__detail em {
-  color: var(--accent);
-  font-size: 0.66rem;
-}
-
-.hero-segment__detail-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.hero-segment__detail i {
-  padding: 5px 7px;
-  border: 1px solid rgba(128, 160, 224, 0.18);
-  background: rgba(255, 255, 255, 0.03);
+.reaction-chip span {
   color: var(--muted);
-  font-size: 0.62rem;
 }
 
 .hero-segment:hover,
@@ -382,10 +375,7 @@ button {
   font-size: 0.76rem;
 }
 
-.panel--map {
-  position: sticky;
-  top: 24px;
-}
+/* map is now in the header — no sticky panel needed */
 
 .map-toolbar,
 .map-toolbar__left,
@@ -531,7 +521,7 @@ button {
 
 .atlas-map-viewport {
   position: relative;
-  height: min(66vh, 760px);
+  height: min(56vh, 640px);
   overflow: hidden;
   border: 1px solid var(--line);
   background:
@@ -985,33 +975,40 @@ button {
 #atlas-map-panel:fullscreen {
   padding: 24px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent 26%), #071025;
+  min-height: 100vh;
 }
 
 #atlas-map-panel:fullscreen .atlas-map-viewport {
-  height: calc(100vh - 250px);
+  height: calc(100vh - 80px);
+  min-height: unset;
 }
 
 @media (max-width: 1280px) {
   .atlas-layout,
   .atlas-header,
-  .panel--hero-bar,
   .field-grid,
   .map-footer {
     grid-template-columns: 1fr;
   }
 
-  .panel--map {
-    position: static;
+  .panel--hero-bar {
+    flex-wrap: wrap;
+  }
+
+  .header-metrics-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 980px) {
   .source-grid,
   .selected-grid,
-  .atlas-header__metrics,
-  .filters-grid,
-  .hero-bar__segments {
+  .filters-grid {
     grid-template-columns: 1fr;
+  }
+
+  .header-metrics-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .atlas-app {
@@ -1036,11 +1033,17 @@ button {
     align-items: start;
   }
 
-  .atlas-map-viewport {
-    height: 420px;
+  .atlas-map-viewport,
+  .atlas-header__map .atlas-map-viewport {
+    height: 340px;
+    min-height: 340px;
   }
 
   .stream-list {
     max-height: none;
+  }
+
+  .header-metrics-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

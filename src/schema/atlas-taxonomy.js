@@ -1,12 +1,25 @@
+// Primary places — have map markers and appear in lens section filters.
+// Secondary places — GNOCDC canonical neighborhoods with polygon data; no dedicated marker dot.
+// Both sets use the same placeKey contract: skos:notation in the ontology → placeKey in the feed.
 export const PLACE_CODES = {
-  bywater: "BYW",
-  frenchman: "FRN",
-  "st-claude": "STC",
-  marigny: "MRG",
-  cbd: "CBD",
-  warehouse: "WHS",
-  riverfront: "RVR",
-  citywide: "CTY",
+  // Primary (marker + polygon)
+  bywater:              "BYW",
+  marigny:              "MRG",
+  "st-claude":          "STC",
+  frenchman:            "FRN",
+  cbd:                  "CBD",
+  warehouse:            "WHS",
+  riverfront:           "RVR",
+  citywide:             "CTY",
+  // Secondary (polygon only — GNOCDC canonical neighborhoods)
+  "french-quarter":     "FRQ",
+  "treme-lafitte":      "TRE",
+  "mid-city":           "MID",
+  "uptown":             "UPT",
+  "garden-district":    "GDN",
+  "lower-garden-district": "LGD",
+  "lower-ninth-ward":   "L9W",
+  "irish-channel":      "ICH",
 };
 
 // Three first-class item types derived from the event graph.

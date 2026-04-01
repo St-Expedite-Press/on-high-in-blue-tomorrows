@@ -111,27 +111,15 @@ export function createRenderer({ root, state, atlasBuild, graph, atlasMap, atlas
     `;
   }
 
-  function renderMetricCard(label, value, note) {
-    return `
-      <article class="metric-card">
-        <div class="micro-label">${label}</div>
-        <strong>${value}</strong>
-        <p>${note}</p>
-      </article>
-    `;
-  }
-
   function renderHeroBar() {
     const activeLens = lensByKey(state.lens);
 
     return `
       <section class="panel panel--hero-bar">
-        <div class="hero-bar__copy">
-          <div>
-            <div class="micro-label">Read mode</div>
-            <h2>${activeLens.label}</h2>
-          </div>
-          <p>${activeLens.note}</p>
+        <div class="hero-bar__active">
+          <div class="micro-label">Read mode</div>
+          <strong>${activeLens.label}</strong>
+          <span class="hero-bar__note">${activeLens.note}</span>
         </div>
         <div class="hero-bar__segments">
           ${HERO_LENSES.map((lens) => {
@@ -141,19 +129,6 @@ export function createRenderer({ root, state, atlasBuild, graph, atlasMap, atlas
               <button class="hero-segment ${active ? "is-active" : ""}" data-lens="${lens.key}" type="button">
                 <span>${lens.label}</span>
                 <strong>${count}</strong>
-                <small>${lens.note}</small>
-                ${
-                  lens.detailTitle
-                    ? `
-                      <div class="hero-segment__detail">
-                        <em>${lens.detailTitle}</em>
-                        <div class="hero-segment__detail-tags">
-                          ${lens.detailItems.map((item) => `<i>${item}</i>`).join("")}
-                        </div>
-                      </div>
-                    `
-                    : ""
-                }
               </button>
             `;
           }).join("")}
@@ -481,62 +456,67 @@ export function createRenderer({ root, state, atlasBuild, graph, atlasMap, atlas
               <span>${atlasBuild.publicationCount} publications</span>
               <span>${atlasBuild.familyCount} source types</span>
             </div>
+            <div class="header-metrics-strip">
+              <div class="metric-compact">
+                <div class="micro-label">View</div>
+                <strong>${currentSliceLabel(state)}</strong>
+              </div>
+              <div class="metric-compact">
+                <div class="micro-label">Culture</div>
+                <strong>${cultureWeight}%</strong>
+              </div>
+              <div class="metric-compact">
+                <div class="micro-label">Now</div>
+                <strong>${nowCount}</strong>
+              </div>
+              <div class="metric-compact">
+                <div class="micro-label">Top area</div>
+                <strong>${topPlace ? topPlace.label : "—"}</strong>
+              </div>
+            </div>
           </div>
 
-          <div class="atlas-header__metrics">
-            ${renderMetricCard("Current view", currentSliceLabel(state), graph.signalTitle({ items: feed, lensLabel: lensByKey(state.lens).label }))}
-            ${renderMetricCard("Culture share", `${cultureWeight}%`, "Music, nightlife, neighborhood writing, and food are still carrying most of the stack.")}
-            ${renderMetricCard("Now", String(nowCount), "Items happening now or within the next 72 hours stay in the foreground.")}
-            ${renderMetricCard("Busiest area", topPlace ? topPlace.label : "No area", topPlace ? `${topPlace.count} visible items are tied to this area.` : "No area survives the current filters.")}
+          <div class="atlas-header__map" id="atlas-map-panel">
+            <div class="map-toolbar">
+              <div class="map-toolbar__left">
+                <button class="map-button" data-map-action="zoom-out" type="button">-</button>
+                <button class="map-button" data-map-action="zoom-in" type="button">+</button>
+                <button class="map-button" data-map-action="fit-map" type="button">overview</button>
+                <button class="map-button" data-map-action="toggle-fullscreen" type="button">full map</button>
+              </div>
+              <div class="map-toolbar__right">
+                <span class="dock-pill" data-map-zoom>${Math.round(state.mapScale * 100)}%</span>
+                <span class="dock-pill">${atlasMap.neighborhoods ? atlasMap.neighborhoods.length + " neighborhoods" : atlasMap.paths.length + " polygons"}</span>
+                <span class="dock-pill">${feed.length} visible items</span>
+              </div>
+            </div>
+            <div class="atlas-map-viewport" data-map-viewport>
+              <div class="atlas-map-canvas">${renderMap({ items: feed, focusPlaceKey, atlasMap })}</div>
+            </div>
           </div>
         </header>
 
-        ${renderHeroBar()}
+        <div class="atlas-controls">
+          ${renderHeroBar()}
+          ${renderFiltersPanel(feed, focusPlaceKey, hasPinnedPlace)}
+        </div>
 
         <main class="atlas-layout">
           <div class="atlas-main-column">
-            <article class="panel panel--map" id="atlas-map-panel">
-              <div class="panel-header">
-                <div>
-                  <div class="micro-label">Map / New Orleans core</div>
-                  <h2>Where attention is clustering.</h2>
-                </div>
-                <p>${hasPinnedPlace ? `${graph.placeLabel(focusPlaceKey)} is highlighted. Click another area or story to move the map.` : `${graph.placeLabel(focusPlaceKey)} is leading this view. Click a story or a neighborhood to pin the map and feed together.`}</p>
-              </div>
+            <div class="map-footer">
+              <section class="map-footer__column">
+                <div class="micro-label">Basemap</div>
+                <a href="${atlasBuild.mapSource}" target="_blank" rel="noreferrer">Orleans Parish TIGER/Line faces polygons</a>
+                <p class="map-note">The visible markers and lists below update directly from the same filtered feed.</p>
+              </section>
 
-              <div class="map-toolbar">
-                <div class="map-toolbar__left">
-                  <button class="map-button" data-map-action="zoom-out" type="button">-</button>
-                  <button class="map-button" data-map-action="zoom-in" type="button">+</button>
-                  <button class="map-button" data-map-action="fit-map" type="button">overview</button>
-                  <button class="map-button" data-map-action="toggle-fullscreen" type="button">full map</button>
-                </div>
-                <div class="map-toolbar__right">
-                  <span class="dock-pill" data-map-zoom>${Math.round(state.mapScale * 100)}%</span>
-                  <span class="dock-pill">${atlasMap.neighborhoods ? atlasMap.neighborhoods.length + " neighborhoods" : atlasMap.paths.length + " polygons"}</span>
-                  <span class="dock-pill">${feed.length} visible items</span>
-                </div>
-              </div>
+              <section class="map-footer__column">
+                <div class="micro-label">Activity by area</div>
+                <div class="row-bar-list">${renderRowBars(placePressureRows, { interactive: true, activeValue: focusPlaceKey })}</div>
+              </section>
 
-              <div class="atlas-map-viewport" data-map-viewport>
-                <div class="atlas-map-canvas">${renderMap({ items: feed, focusPlaceKey, atlasMap })}</div>
-              </div>
-
-              <div class="map-footer">
-                <section class="map-footer__column">
-                  <div class="micro-label">Basemap</div>
-                  <a href="${atlasBuild.mapSource}" target="_blank" rel="noreferrer">Orleans Parish TIGER/Line faces polygons</a>
-                  <p class="map-note">The visible markers and lists below update directly from the same filtered feed.</p>
-                </section>
-
-                <section class="map-footer__column">
-                  <div class="micro-label">Activity by area</div>
-                  <div class="row-bar-list">${renderRowBars(placePressureRows, { interactive: true, activeValue: focusPlaceKey })}</div>
-                </section>
-
-                ${renderLinkedPlace(feed, focusPlaceKey)}
-              </div>
-            </article>
+              ${renderLinkedPlace(feed, focusPlaceKey)}
+            </div>
 
             <section class="source-grid">
               ${sectionPanels.map((section) => renderSectionPanel(section, focusPlaceKey)).join("")}
@@ -598,8 +578,6 @@ export function createRenderer({ root, state, atlasBuild, graph, atlasMap, atlas
             </article>
           </aside>
         </main>
-
-        ${renderFiltersPanel(feed, focusPlaceKey, hasPinnedPlace)}
       </div>
     `;
 
