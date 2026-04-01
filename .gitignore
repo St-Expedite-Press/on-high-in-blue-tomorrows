@@ -8,6 +8,7 @@ MEMORY.md
 # Local agent / editor artifacts
 .cline/
 .clinerules
+.claude/
 
 # Local Python environments & caches
 .venv/

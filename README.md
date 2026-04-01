@@ -24,6 +24,37 @@ The result is a UI where a user can move from orientation to evidence to action 
 - open a Mixtape detail page for a fuller curated read
 - pin a place and watch the rest of the surface update around it
 
+## Demo Tour
+
+If you are seeing this project for the first time, this is the easiest way to understand it:
+
+1. Start on the home surface.
+2. Look at the map to see where attention is clustering.
+3. Read the item-in-focus panel for one selected Source or Event.
+4. Scan the main grid for the broader mix of reporting, events, and Mixtapes.
+5. Use the dedicated Classifieds rail to see practical local circulation separately from the main editorial field.
+6. Open a Mixtape to see how multiple Sources and Events can be curated into one guided read.
+
+### Home Surface
+
+![Signal Atlas home](docs/screenshots/signal-atlas-home.png)
+
+### Focused Reading
+
+![Signal Atlas selected item](docs/screenshots/02_signal_selected.png)
+
+### World Read
+
+![Signal Atlas world view](docs/screenshots/03_world_lens.png)
+
+### Classifieds Rail
+
+![Signal Atlas classifieds](docs/screenshots/signal-atlas-classifieds.png)
+
+### Mixtape Detail
+
+![Signal Atlas mixtape](docs/screenshots/signal-atlas-mixtape.png)
+
 ## Current Surface
 
 The home view is organized into a dense editorial stage rather than stacked dashboard rows.

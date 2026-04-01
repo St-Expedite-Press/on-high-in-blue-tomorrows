@@ -18,16 +18,26 @@ This repo is `Signal Atlas`, not a concept gallery.
 
 ## Current Repo State
 
-The app is still static-first and export-driven.
+The app is still static-first and export-driven, but the visible surface now reads more like a product demo than a technical prototype.
 
 - `signal-atlas-data.js` is the checked-in runtime truth today.
 - `app.js` is a thin bootstrap and event-wiring layer. Keep new UI logic in focused modules under `src/ui/`.
 - `src/atlas-mixtapes.js` holds curated and draft Mixtape definitions that bind Sources and Events into one user-facing set model.
-- `src/ui/render.js` now owns the mixed preview grid, the dedicated Classifieds rail, and the URL-backed Mixtape detail page.
-- `src/schema/atlas-taxonomy.js` is the current home for controlled taxonomy and schema constants.
+- `src/ui/render.js` owns the current home-stage layout, the mixed preview grid, the dedicated Classifieds rail, the focus panel, and the URL-backed Mixtape detail page.
+- `src/schema/atlas-taxonomy.js` remains the home for controlled taxonomy and schema constants.
 - `server.js` remains a lightweight static server for Replit and local preview.
-- `README.md` carries the repo diagrams in GitHub-rendered Mermaid blocks. Keep those diagrams documentation-only.
-- The current shell is worth preserving. The weakness is the flat signal substrate beneath it.
+- `README.md` should explain the product in plain language and support a low-context demo audience before it dives into implementation detail.
+- `docs/screenshots/` and `docs/diagrams/` are part of the product-demo surface. Keep them current with the actual UI and architecture.
+- The visible shell is worth preserving. The weakness is still the flat signal substrate beneath it.
+
+## Demo Posture
+
+Assume the repo may be shown to someone with little or no background in the implementation.
+
+- Prefer plain-language explanations before internal jargon.
+- Favor diagrams that explain what the user sees and why it matters, not just module names.
+- Keep screenshots current with the actual shipped interface.
+- Treat the README, screenshots, and diagrams as part of the product, not afterthoughts.
 
 ## V2 Direction
 
@@ -66,6 +76,14 @@ Do not introduce a graph database. Export plain objects and arrays.
 - Event cards should become richer, but the shell should stay simple.
 - Do not remove the Orleans Parish map or collapse it into decorative graphics.
 - Do not introduce speculative copy, decorative placeholder language, or fake product chrome.
+- Avoid large dead zones in the layout. The home stage should feel dense, intentional, and fully used.
+
+## Documentation Discipline
+
+- Update `README.md`, `AGENTS.md`, screenshots, and diagrams together when the visible structure changes materially.
+- If the UI layout changes, regenerate screenshots so the docs do not drift.
+- If the data/query flow changes, update diagram source files in `docs/diagrams/*.dot` and regenerate the rendered assets.
+- Prefer documentation that can orient a product viewer first and an engineer second.
 
 ## Implementation Priorities
 
@@ -107,8 +125,10 @@ Do not introduce a graph database. Export plain objects and arrays.
 ## Local Memory
 
 `MEMORY.md` is for local working memory only. It should stay out of Git unless the user explicitly asks otherwise.
+
 ## Collaboration Protocol (Cline / Agents)
-- When starting any work in this repo, **read `AGENTS.md` first**, then check for a local `MEMORY.md`.
-- If `MEMORY.md` exists locally, treat it as **session context only** (never commit it; it is ignored).
+
+- When starting any work in this repo, read `AGENTS.md` first, then check for a local `MEMORY.md`.
+- If `MEMORY.md` exists locally, treat it as session context only unless the user explicitly asks to update it.
 - Keep `app.js` thin; place new UI behavior in focused modules under `src/ui/`.
 - Prefer small, legible commits. Avoid broad rewrites without a checkpoint.

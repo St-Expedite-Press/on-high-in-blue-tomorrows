@@ -1,39 +1,15 @@
 digraph graph_bridge {
-  rankdir=TB;
-  graph [fontname="Helvetica" fontsize=14 bgcolor="#ffffff" pad=0.5 label="Signal Atlas — Graph → UI Bridge" labelloc="t"];
-  node  [fontname="Helvetica" fontsize=11 style=filled color="#333333"];
-  edge  [fontname="Helvetica" fontsize=10 color="#555555"];
+  rankdir=LR;
+  graph [fontname="Helvetica" fontsize=13 bgcolor="#ffffff" pad=0.4 label="Signal Atlas - Bridge Between Runtime Data And The UI" labelloc="t"];
+  node [fontname="Helvetica" fontsize=10 style=filled color="#333333" shape=box];
+  edge [fontname="Helvetica" fontsize=9 color="#555555"];
 
-  subgraph cluster_graph {
-    label="atlas_graph.ttl"; style=dashed; color="#888888";
-    g_event   [label=":Event\nhasEventStatus · occursAt\noccursInTime · involvesAgent" shape=box fillcolor="#DBEAFE"];
-    g_source  [label=":Source\npublishedAt · sourceScore\ncovers → Event|Place|Agent" shape=box fillcolor="#D1FAE5"];
-    g_listing [label=":Listing\nofferedAt · expiresAt\npostedBy → Agent" shape=box fillcolor="#FEF3C7"];
-    g_place   [label=":Place individuals\nBywater · Marigny · Frenchman\nStClaude · CBD · Warehouse\nRiverfront · Citywide\nskos:notation → slug" shape=box fillcolor="#f5f5f5"];
-    g_agent   [label=":Agent\nPerson · Group · Organization\nrdfs:label → name" shape=box fillcolor="#f5f5f5"];
-  }
+  raw [label="Raw runtime items\nflat Sources and Events\nplus map geometry" fillcolor="#DBEAFE"];
+  project [label="Projection logic\nnormalize item shape,\ncompute scores, attach\nplace and time semantics" fillcolor="#D1FAE5"];
+  resolve [label="Resolve UI bundles\nmain grid cards,\nclassifieds rail,\nfocus item, Mixtapes" fillcolor="#EDE0F5"];
+  ui [label="Visible product surface" shape=ellipse fillcolor="#F5F5F5"];
 
-  subgraph cluster_proj {
-    label="projectItem()  ·  atlas-graph.js"; style=dashed; color="#888888";
-    proj [label="Force-maps raw feed items\nto graph-aligned schema.\nRuns at module load time.\nRemoved when pipeline\nemits graph-native items." shape=box fillcolor="#fff3cd"];
-  }
-
-  subgraph cluster_ui {
-    label="UI item schema"; style=dashed; color="#888888";
-    ui_event   [label="type: \"event\"\nstartTime · endTime · venue\nstatus · participants[]\ntags[] · refs[]" shape=box fillcolor="#DBEAFE"];
-    ui_source  [label="type: \"source\"\npublishedAt · sourceScore\ncoverageArea" shape=box fillcolor="#D1FAE5"];
-    ui_listing [label="type: \"listing\"\nofferedAt · expiresAt" shape=box fillcolor="#FEF3C7"];
-    ui_place   [label="placeKey  (from skos:notation)\n\"bywater\" · \"marigny\"\n\"frenchman\" · \"st-claude\"\n\"cbd\" · \"warehouse\"\n\"riverfront\" · \"citywide\"" shape=box fillcolor="#f5f5f5"];
-  }
-
-  g_event   -> proj;
-  g_source  -> proj;
-  g_listing -> proj;
-  g_place   -> proj [label="skos:notation"];
-  g_agent   -> proj [label="rdfs:label"];
-
-  proj -> ui_event;
-  proj -> ui_source;
-  proj -> ui_listing;
-  proj -> ui_place;
+  raw -> project;
+  project -> resolve;
+  resolve -> ui;
 }

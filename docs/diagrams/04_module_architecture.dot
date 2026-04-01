@@ -1,51 +1,26 @@
 digraph modules {
   rankdir=LR;
-  graph [fontname="Helvetica" fontsize=13 bgcolor="#ffffff" pad=0.5 label="Signal Atlas — Module Architecture" labelloc="t"];
-  node  [fontname="Helvetica" fontsize=10 style=filled color="#333333"];
-  edge  [fontname="Helvetica" fontsize=10 color="#555555"];
+  graph [fontname="Helvetica" fontsize=13 bgcolor="#ffffff" pad=0.4 label="Signal Atlas - Main Project Pieces" labelloc="t"];
+  node [fontname="Helvetica" fontsize=10 style=filled color="#333333" shape=box];
+  edge [fontname="Helvetica" fontsize=9 color="#555555"];
 
-  subgraph cluster_pipeline {
-    label="Pipeline  (pipeline/)"; style=dashed; color="#888888";
-    pipelinejs [label="load-data.js\nreads signals.json\nwrites signal-atlas-data.js" shape=box fillcolor="#FEF3C7"];
-  }
+  runtime [label="signal-atlas-data.js\nstatic runtime bundle" shape=cylinder fillcolor="#DBEAFE"];
+  mixtapes [label="src/atlas-mixtapes.js\nseeded + draft Mixtapes" fillcolor="#EDE0F5"];
+  graphq [label="src/atlas-graph.js\nquery + projection layer" fillcolor="#D1FAE5"];
+  state [label="src/ui/state.js\nURL, draft Mixtape,\nselection, map state" fillcolor="#FEF3C7"];
+  map [label="src/ui/map.js\nmap controls + SVG rendering" fillcolor="#FEF3C7"];
+  render [label="src/ui/render.js\nhome stage, focus panel,\nmain grid, rail, detail page" fillcolor="#FEF3C7"];
+  app [label="app.js\nthin bootstrap + event wiring" fillcolor="#D1FAE5"];
+  docs [label="README + screenshots + diagrams\nproduct demo layer" fillcolor="#F5F5F5"];
 
-  subgraph cluster_data {
-    label="Data Layer"; style=dashed; color="#888888";
-    raw [label="signal-atlas-data.js\natlasBuild · atlasFeed · atlasMap" shape=cylinder fillcolor="#dce8f0"];
-  }
-
-  subgraph cluster_schema {
-    label="Schema Layer  (src/schema/)"; style=dashed; color="#888888";
-    taxonomy [label="atlas-taxonomy.js\nITEM_TYPES · SOURCE_TYPE_MAP\nFILTER_GROUPS · PLACE_CODES\nHERO_LENSES · REACTION_TYPES\nMAP_CONFIG" shape=box fillcolor="#ede0f5"];
-    lspecs   [label="lens-specs.js\nLENS_SPECS\n[world · local · classifieds]" shape=box fillcolor="#ede0f5"];
-  }
-
-  subgraph cluster_graph {
-    label="Graph Layer  (src/)"; style=dashed; color="#888888";
-    agraph [label="atlas-graph.js\ncreateAtlasGraph()\n────────────────────\nquery()  sections()\nselected()  placePressure()\nlinkedPlace()  placeLabel()\ncultureShare()  rowsByField()\nsignalTitle()  getById()" shape=box fillcolor="#D1FAE5" width=2.8];
-  }
-
-  subgraph cluster_ui {
-    label="UI Layer  (src/ui/)"; style=dashed; color="#888888";
-    state   [label="state.js\ncreateAppState()\nsyncUrl()" shape=box fillcolor="#FEF3C7"];
-    filters [label="filters.js\nwindowBucket()\nlensByKey()  groupByKey()\nlabelForGroupValue()\ncurrentSliceLabel()" shape=box fillcolor="#FEF3C7"];
-    mapui   [label="map.js\ncreateMapController()\nzoom · pan · fullscreen" shape=box fillcolor="#FEF3C7"];
-    render  [label="render.js\ncreateRenderer()\nrenderSignalCard()\nrenderSelectedSignal()\nrenderStreamItem()\nrenderFiltersPanel()\nrenderMap()" shape=box fillcolor="#FEF3C7"];
-  }
-
-  app [label="app.js\nbootstrap + event wiring" shape=box fillcolor="#D1FAE5" width=2];
-
-  pipelinejs -> raw    [label="generates"];
-  raw        -> app;
-  lspecs     -> app    [label="LENS_SPECS"];
-  app        -> agraph [label="createAtlasGraph()"];
-  app        -> render [label="graph + atlasSpecs"];
-  app        -> mapui;
-  taxonomy   -> state;
-  taxonomy   -> filters;
-  taxonomy   -> render;
-  lspecs     -> render [label="atlasSpecs"];
-  agraph     -> render [label="graph.* — all queries"];
-  filters    -> render [label="windowBucket etc."];
-  mapui      -> render;
+  runtime -> graphq;
+  mixtapes -> graphq;
+  graphq -> render;
+  state -> render;
+  map -> render;
+  app -> graphq;
+  app -> state;
+  app -> map;
+  app -> render;
+  render -> docs [style=dashed label="document the real app"];
 }
