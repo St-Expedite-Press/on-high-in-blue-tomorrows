@@ -45,19 +45,26 @@ async function main() {
     await server.waitUntilReady();
 
     const browser = await chromium.launch();
-    const page = await browser.newPage();
+    const page = await browser.newPage({ viewport: { width: 1440, height: 980 } });
 
     const consoleErrors = [];
     page.on("console", (msg) => {
-      if (msg.type() === "error") consoleErrors.push(msg.text());
+      if (msg.type() === "error") {
+        consoleErrors.push(msg.text());
+      }
     });
 
     await page.goto(BASE_URL, { waitUntil: "domcontentloaded" });
     await page.waitForSelector("text=Signal Atlas / New Orleans", { timeout: 8000 });
-    await page.waitForSelector("text=Where attention is clustering.", { timeout: 8000 });
-
-    await page.setViewportSize({ width: 1400, height: 900 });
+    await page.waitForSelector("text=Sources, events, and curated mixtapes", { timeout: 8000 });
+    await page.waitForSelector("text=Classifieds", { timeout: 8000 });
     await page.screenshot({ path: "output/smoke-home.png", fullPage: true });
+
+    const firstMixtape = page.locator("[data-open-mixtape]").first();
+    await firstMixtape.click();
+    await page.waitForSelector("text=Mixtape detail", { timeout: 8000 });
+    await page.waitForSelector("text=Read the set card by card", { timeout: 8000 });
+    await page.screenshot({ path: "output/smoke-mixtape.png", fullPage: true });
 
     await browser.close();
 

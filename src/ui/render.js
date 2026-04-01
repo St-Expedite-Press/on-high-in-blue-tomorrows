@@ -1,10 +1,5 @@
-import {
-  FILTER_GROUPS,
-  HERO_LENSES,
-  PLACE_CODES,
-  REACTION_TYPES,
-  TYPE_NOTES,
-} from "../schema/atlas-taxonomy.js";
+import { DRAFT_MIXTAPE_ID } from "../atlas-mixtapes.js";
+import { FILTER_GROUPS, HERO_LENSES, PLACE_CODES, TYPE_NOTES } from "../schema/atlas-taxonomy.js";
 import { reactionStateKey } from "./state.js";
 import {
   currentSliceLabel,
@@ -98,17 +93,132 @@ export function createRenderer({ root, state, atlasBuild, graph, atlasMap, atlas
     const rowClass = ["reaction-row", extraClass].filter(Boolean).join(" ");
     return `
       <div class="${rowClass}">
-        ${REACTION_TYPES.map((reaction) => {
-          const active = Boolean(state.reactions[reactionStateKey(item.id, reaction.key)]);
-          return `
-            <button class="reaction-chip ${active ? "is-active" : ""}" data-reaction-item="${item.id}" data-reaction-key="${reaction.key}" type="button">
-              <span>${reaction.label}</span>
-              <strong>${reactionCount(item, reaction.key)}</strong>
-            </button>
-          `;
-        }).join("")}
+        ${[
+          { key: "track", label: "Track" },
+          { key: "go", label: "Go" },
+          { key: "alert", label: "Heads-up" },
+        ]
+          .map((reaction) => {
+            const active = Boolean(state.reactions[reactionStateKey(item.id, reaction.key)]);
+            return `
+              <button class="reaction-chip ${active ? "is-active" : ""}" data-reaction-item="${item.id}" data-reaction-key="${reaction.key}" type="button">
+                <span>${reaction.label}</span>
+                <strong>${reactionCount(item, reaction.key)}</strong>
+              </button>
+            `;
+          })
+          .join("")}
       </div>
     `;
+  }
+
+  function itemPlaceLabel(item) {
+    return item.type === "event" && item.venue ? item.venue : item.place;
+  }
+
+  function itemTimeDisplay(item) {
+    const timeRef = item.type === "event" && item.startTime ? item.startTime : item.publishedAt;
+    return `<time datetime="${timeRef}">${formatRelativeDate(timeRef)}</time>`;
+  }
+
+  function addButtonLabel(item) {
+    return state.draftMixtapeItemIds.includes(item.id) ? "Saved" : "Add to Mixtape";
+  }
+
+  function renderSignalCard(item, activePlaceKey = "", options = {}) {
+    const {
+      compact = false,
+      removable = false,
+      showSummary = true,
+      surface = "grid",
+    } = options;
+    const linkedClass = activePlaceKey && item.placeKey === activePlaceKey ? " is-linked" : "";
+    const compactClass = compact ? " signal-card--compact" : "";
+    const type = item.type;
+    const typeLabel = labelForGroupValue("type", type);
+    const inDraft = state.draftMixtapeItemIds.includes(item.id);
+    const participantLine = type === "event" && item.participants.length
+      ? `<p class="signal-card__participants">${item.participants.map((participant) => participant.name ?? participant).join(", ")}</p>`
+      : "";
+
+    return `
+      <article class="signal-card signal-card--${type}${linkedClass}${compactClass}">
+        <button class="signal-card__button" data-select-signal="${item.id}" data-place-key="${item.placeKey}" type="button">
+          <div class="signal-card__top">
+            <span>${item.source}</span>
+            ${itemTimeDisplay(item)}
+          </div>
+          <strong>${item.title}</strong>
+          ${showSummary ? `<p>${item.summary}</p>` : ""}
+          ${participantLine}
+          <div class="signal-card__meta">
+            <span class="place-pill">${PLACE_CODES[item.placeKey] || "NOLA"}</span>
+            <span>${itemPlaceLabel(item)}</span>
+            <span>${labelForGroupValue("window", windowBucket(item))}</span>
+            <span class="type-pill type-pill--${type}">${typeLabel}</span>
+          </div>
+        </button>
+        <div class="card-actions card-actions--${surface}">
+          ${(type === "event" || type === "source")
+            ? `<button class="mini-action ${inDraft ? "is-active" : ""}" data-add-to-mixtape="${item.id}" type="button">${addButtonLabel(item)}</button>`
+            : ""}
+          ${removable ? `<button class="mini-action" data-remove-from-mixtape="${item.id}" type="button">Remove</button>` : ""}
+          <a class="mini-link" href="${item.url}" target="_blank" rel="noreferrer">Open source</a>
+        </div>
+      </article>
+    `;
+  }
+
+  function renderMixtapeCard(mixtape) {
+    const previewMarkup = mixtape.previewItems.length
+      ? mixtape.previewItems
+          .map(
+            (item) => `
+              <div class="mixtape-strip__item">
+                <span>${labelForGroupValue("type", item.type)}</span>
+                <strong>${item.title}</strong>
+                <small>${item.source}</small>
+              </div>
+            `
+          )
+          .join("")
+      : `
+          <div class="mixtape-strip__item mixtape-strip__item--empty">
+            <span>Draft</span>
+            <strong>Save a few source or event cards to start a personal set.</strong>
+            <small>The draft lives locally in this browser.</small>
+          </div>
+        `;
+
+    return `
+      <article class="mixtape-card ${mixtape.id === DRAFT_MIXTAPE_ID ? "mixtape-card--draft" : ""}">
+        <button class="mixtape-card__button" data-open-mixtape="${mixtape.id}" type="button">
+          <div class="mixtape-card__top">
+            <span>${mixtape.curator}</span>
+            <time datetime="${mixtape.publishedAt}">${formatRelativeDate(mixtape.publishedAt)}</time>
+          </div>
+          <strong>${mixtape.title}</strong>
+          <p>${mixtape.summary}</p>
+          <div class="mixtape-card__stats">
+            <span>${mixtape.itemCount} items</span>
+            <span>${mixtape.eventCount} events</span>
+            <span>${mixtape.sourceCount} sources</span>
+            <span>${mixtape.leadPlaceLabel}</span>
+          </div>
+          <div class="mixtape-strip">
+            ${previewMarkup}
+          </div>
+        </button>
+      </article>
+    `;
+  }
+
+  function renderGridCard(card, activePlaceKey) {
+    if (card.type === "mixtape") {
+      return renderMixtapeCard(card);
+    }
+
+    return renderSignalCard(card, activePlaceKey);
   }
 
   function renderHeroBar() {
@@ -137,92 +247,17 @@ export function createRenderer({ root, state, atlasBuild, graph, atlasMap, atlas
     `;
   }
 
-  function renderSignalCard(item, activePlaceKey = "") {
-    const linkedClass = activePlaceKey && item.placeKey === activePlaceKey ? " is-linked" : "";
-    const type = item.type;
-    const typeLabel = labelForGroupValue("type", type);
-
-    const timeDisplay = type === "event" && item.startTime
-      ? `<time datetime="${item.startTime}">${formatRelativeDate(item.startTime)}</time>`
-      : `<time datetime="${item.publishedAt}">${formatRelativeDate(item.publishedAt)}</time>`;
-
-    const placeDisplay = type === "event" && item.venue
-      ? item.venue
-      : item.place;
-
-    const statusBadge = type === "event" && item.status && item.status !== "scheduled"
-      ? `<span class="status-pill">${item.status}</span>`
-      : "";
-
-    const participantLine = type === "event" && item.participants.length
-      ? `<p class="signal-card__participants">${item.participants.map((p) => p.name ?? p).join(", ")}</p>`
-      : "";
-
+  function renderPageBar(mixtape) {
     return `
-      <article class="signal-card signal-card--${type}${linkedClass}">
-        <button class="signal-card__button" data-select-signal="${item.id}" data-place-key="${item.placeKey}" type="button">
-          <div class="signal-card__top">
-            <span>${item.source}</span>
-            ${timeDisplay}
-          </div>
-          <strong>${item.title}</strong>
-          <p>${item.summary}</p>
-          ${participantLine}
-          <div class="signal-card__meta">
-            <span class="place-pill">${PLACE_CODES[item.placeKey] || "NOLA"}</span>
-            <span>${placeDisplay}</span>
-            <span>${labelForGroupValue("window", windowBucket(item))}</span>
-            <span class="type-pill type-pill--${type}">${typeLabel}</span>
-            ${statusBadge}
-          </div>
-        </button>
-        ${renderReactionRow(item)}
-      </article>
-    `;
-  }
-
-  function renderSectionPanel(section, activePlaceKey) {
-    return `
-      <article class="panel source-panel">
-        <div class="panel-header">
-          <div>
-            <div class="micro-label">From the feed</div>
-            <h3>${section.title}</h3>
-          </div>
-          <p>${section.note}</p>
+      <section class="panel panel--page-bar">
+        <button class="inline-action" data-close-mixtape type="button">Back to grid</button>
+        <div class="page-bar__copy">
+          <div class="micro-label">Mixtape detail</div>
+          <strong>${mixtape?.title || "Mixtape"}</strong>
+          <span>${mixtape?.itemCount || 0} curated items in one continuous read.</span>
         </div>
-        <div class="source-panel__list">
-          ${section.items.length ? section.items.map((item) => renderSignalCard(item, activePlaceKey)).join("") : `<div class="empty-state">Nothing matches this view yet.</div>`}
-        </div>
-      </article>
+      </section>
     `;
-  }
-
-  function renderRowBars(rows, options = {}) {
-    const { interactive = false, activeValue = "" } = options;
-
-    if (!rows.length) {
-      return `<div class="empty-state">Nothing is active in this view.</div>`;
-    }
-
-    const maxCount = rows[0].count || 1;
-    return rows
-      .map((row) => {
-        const tag = interactive ? "button" : "div";
-        const data = interactive ? ` data-place-focus="${row.value}" type="button"` : "";
-        const active = interactive && row.value === activeValue ? "is-active" : "";
-        const code = interactive ? `<span class="place-pill">${PLACE_CODES[row.value] || "NOLA"}</span>` : "";
-        return `
-          <${tag} class="row-bar ${active}"${data}>
-            <div class="row-bar__meta">
-              <span>${code}${row.label}</span>
-              <strong>${row.count}</strong>
-            </div>
-            <div class="row-bar__track"><i style="width:${(row.count / maxCount) * 100}%"></i></div>
-          </${tag}>
-        `;
-      })
-      .join("");
   }
 
   function renderFiltersPanel(feed, focusPlaceKey, hasPinnedPlace) {
@@ -236,9 +271,9 @@ export function createRenderer({ root, state, atlasBuild, graph, atlasMap, atlas
         <div class="filters-head">
           <div>
             <div class="micro-label">Refine this read</div>
-            <h2>Adjust ${lens.label.toLowerCase()} without leaving the page.</h2>
+            <h2>Keep the map and grid in the same sentence.</h2>
           </div>
-          <p>${hasPinnedPlace ? `${placeLabel} is still pinned across the map and feed.` : `${placeLabel} is setting the pace right now. Narrow by time, topic, or source when you need a cleaner read.`}</p>
+          <p>${hasPinnedPlace ? `${placeLabel} is still pinned across the visible field.` : `${placeLabel} is setting the pace right now. Tighten the time or type filter when you need a cleaner read.`}</p>
         </div>
 
         <div class="filters-grid">
@@ -276,6 +311,33 @@ export function createRenderer({ root, state, atlasBuild, graph, atlasMap, atlas
     `;
   }
 
+  function renderRowBars(rows, options = {}) {
+    const { interactive = false, activeValue = "" } = options;
+
+    if (!rows.length) {
+      return `<div class="empty-state">Nothing is active in this view.</div>`;
+    }
+
+    const maxCount = rows[0].count || 1;
+    return rows
+      .map((row) => {
+        const tag = interactive ? "button" : "div";
+        const data = interactive ? ` data-place-focus="${row.value}" type="button"` : "";
+        const active = interactive && row.value === activeValue ? "is-active" : "";
+        const code = interactive ? `<span class="place-pill">${PLACE_CODES[row.value] || "NOLA"}</span>` : "";
+        return `
+          <${tag} class="row-bar ${active}"${data}>
+            <div class="row-bar__meta">
+              <span>${code}${row.label}</span>
+              <strong>${row.count}</strong>
+            </div>
+            <div class="row-bar__track"><i style="width:${(row.count / maxCount) * 100}%"></i></div>
+          </${tag}>
+        `;
+      })
+      .join("");
+  }
+
   function renderLinkedPlace(items, focusPlaceKey) {
     const linked = graph.linkedPlace({ items, focusPlaceKey });
 
@@ -306,7 +368,7 @@ export function createRenderer({ root, state, atlasBuild, graph, atlasMap, atlas
                 <button class="map-mini-card" data-select-signal="${item.id}" data-place-key="${item.placeKey}" type="button">
                   <div class="map-mini-card__top">
                     <span>${PLACE_CODES[item.placeKey] || "NOLA"} / ${item.source}</span>
-                    <time datetime="${item.publishedAt}">${formatRelativeDate(item.publishedAt)}</time>
+                    ${itemTimeDisplay(item)}
                   </div>
                   <strong>${item.title}</strong>
                   <p>${item.summary}</p>
@@ -325,10 +387,10 @@ export function createRenderer({ root, state, atlasBuild, graph, atlasMap, atlas
         <article class="panel panel--selected">
           <div class="panel-header">
             <div>
-              <div class="micro-label">Story in focus</div>
+              <div class="micro-label">Item in focus</div>
               <h3>Nothing matches this view</h3>
             </div>
-            <p>Broaden the filters to repopulate the map and feed.</p>
+            <p>Broaden the filters to repopulate the grid and rail.</p>
           </div>
         </article>
       `;
@@ -337,35 +399,6 @@ export function createRenderer({ root, state, atlasBuild, graph, atlasMap, atlas
     const type = signal.type;
     const typeLabel = labelForGroupValue("type", type);
 
-    const locationLine = type === "event" && signal.venue
-      ? `${signal.venue} / ${signal.place}`
-      : signal.place;
-
-    const timeGrid = type === "event" && signal.startTime ? `
-      <div>
-        <span>When</span>
-        <strong>${buildStampFormatter.format(new Date(signal.startTime))}</strong>
-      </div>` : `
-      <div>
-        <span>Published</span>
-        <strong>${buildStampFormatter.format(new Date(signal.publishedAt))}</strong>
-      </div>`;
-
-    const participantsGrid = type === "event" && signal.participants.length ? `
-      <div>
-        <span>Who</span>
-        <strong>${signal.participants.map((p) => p.name ?? p).join(", ")}</strong>
-      </div>` : "";
-
-    const statusBadge = type === "event" && signal.status && signal.status !== "scheduled"
-      ? `<span class="status-pill">${signal.status}</span>`
-      : "";
-
-    const refsBlock = signal.refs && signal.refs.length ? `
-      <div class="selected-refs">
-        ${signal.refs.map((ref) => `<span class="ref-chip ref-chip--${ref.type}">${ref.type}: ${ref.id}</span>`).join("")}
-      </div>` : "";
-
     return `
       <article class="panel panel--selected panel--selected--${type}">
         <div class="panel-header">
@@ -373,203 +406,298 @@ export function createRenderer({ root, state, atlasBuild, graph, atlasMap, atlas
             <div class="micro-label">${typeLabel} in focus</div>
             <h3>${signal.title}</h3>
           </div>
-          <p>${signal.source} / ${locationLine}</p>
+          <p>${signal.source} / ${itemPlaceLabel(signal)}</p>
         </div>
         <p class="selected-deck">${signal.summary}</p>
         <div class="tag-row">
           <span class="type-pill type-pill--${type}">${typeLabel}</span>
           <span>${labelForGroupValue("window", windowBucket(signal))}</span>
-          ${statusBadge}
+          <span>${PLACE_CODES[signal.placeKey] || "NOLA"}</span>
         </div>
         <div class="selected-grid">
-          ${timeGrid}
-          ${participantsGrid}
+          <div>
+            <span>When</span>
+            <strong>${buildStampFormatter.format(new Date(signal.type === "event" && signal.startTime ? signal.startTime : signal.publishedAt))}</strong>
+          </div>
+          <div>
+            <span>Why it matters</span>
+            <strong>${TYPE_NOTES[type] || "Part of the live local field."}</strong>
+          </div>
         </div>
-        ${refsBlock}
         ${renderReactionRow(signal, "reaction-row--selected")}
         <div class="selected-actions">
           <button class="inline-action" data-place-focus="${signal.placeKey}" type="button">Show ${signal.place} on the map</button>
+          ${(type === "event" || type === "source")
+            ? `<button class="inline-action" data-add-to-mixtape="${signal.id}" type="button">${addButtonLabel(signal)}</button>`
+            : ""}
           <a class="inline-link" href="${signal.url}" target="_blank" rel="noreferrer">Open original source</a>
         </div>
       </article>
     `;
   }
 
-  function renderStreamItem(item, selected, focusPlaceKey) {
-    const active = selected && item.id === selected.id ? "is-selected" : "";
-    const focus = focusPlaceKey && item.placeKey === focusPlaceKey ? "is-focused" : "";
-    const type = item.type;
-
-    const timeRef = type === "event" && item.startTime ? item.startTime : item.publishedAt;
-    const blurb = item.summary;
-
+  function renderFieldPanel(typeRows, sourceRows) {
     return `
-      <article class="stream-item stream-item--${type} ${active} ${focus}">
-        <button class="stream-item__button" data-select-signal="${item.id}" data-place-key="${item.placeKey}" type="button">
-          <div class="stream-item__top">
-            <span>${item.source}</span>
-            <time datetime="${timeRef}">${formatRelativeDate(timeRef)}</time>
+      <article class="panel panel--field">
+        <div class="panel-header">
+          <div>
+            <div class="micro-label">Field mix</div>
+            <h3>What is holding this read together</h3>
           </div>
-          <strong>${item.title}</strong>
-          <p>${blurb}</p>
-          <div class="stream-item__meta">
-            <span class="place-pill">${PLACE_CODES[item.placeKey] || "NOLA"}</span>
-            <span>${item.venue || item.place}</span>
-            <span>${labelForGroupValue("window", windowBucket(item))}</span>
-            <span class="type-pill type-pill--${type}">${labelForGroupValue("type", type)}</span>
-          </div>
-        </button>
-        ${renderReactionRow(item)}
+          <p>Counts below update directly from the visible source and event feed.</p>
+        </div>
+
+        <div class="field-grid">
+          <section>
+            <div class="micro-label">Types</div>
+            <div class="row-bar-list">${renderRowBars(typeRows)}</div>
+          </section>
+          <section>
+            <div class="micro-label">Publications</div>
+            <div class="row-bar-list">${renderRowBars(sourceRows)}</div>
+          </section>
+        </div>
       </article>
     `;
   }
 
-  function render() {
-    const spec = atlasSpecs?.[state.lens];
-    const feed = graph.query({ lens: state.lens, filters: state.filters, specs: atlasSpecs, focusPlace: state.focusPlace });
-    const selected = graph.selected({ items: feed, state });
-    const placePressureRows = graph.placePressure({ items: feed });
-    const hasPinnedPlace = Boolean(state.focusPlace || state.selectedId);
-    const focusPlaceKey =
-      state.focusPlace ||
-      (state.selectedId && selected ? selected.placeKey : "") ||
-      placePressureRows[0]?.value ||
-      (selected ? selected.placeKey : "") ||
-      "";
-    const nowCount = feed.filter((item) => windowBucket(item) === "now").length;
-    const sourceRows = graph.rowsByField(feed, "source").slice(0, 7);
-    const typeRows = graph.rowsByField(feed, "type", groupByKey("type").labels);
-    const sectionPanels = graph.sections({ spec, items: feed });
-    const topPlace = placePressureRows[0];
-    const cultureWeight = graph.cultureShare(feed);
-
-    root.innerHTML = `
-      <div class="atlas-app">
-        <header class="atlas-header">
-          <div class="atlas-header__copy">
-            <div class="micro-label">Signal Atlas / New Orleans</div>
-            <h1>What New Orleans is paying attention to right now.</h1>
-            <p>Signal Atlas brings together WWOZ, neighborhood writers, local reporting, and food coverage so you can see what's shaping New Orleans, by place.</p>
-            <div class="headline-strip">
-              <span>built ${buildStamp()}</span>
-              <span>${atlasBuild.inputCount} live local sources</span>
-              <span>${atlasBuild.publicationCount} publications</span>
-              <span>${atlasBuild.familyCount} source types</span>
-            </div>
-            <div class="header-metrics-strip">
-              <div class="metric-compact">
-                <div class="micro-label">View</div>
-                <strong>${currentSliceLabel(state)}</strong>
-              </div>
-              <div class="metric-compact">
-                <div class="micro-label">Culture</div>
-                <strong>${cultureWeight}%</strong>
-              </div>
-              <div class="metric-compact">
-                <div class="micro-label">Now</div>
-                <strong>${nowCount}</strong>
-              </div>
-              <div class="metric-compact">
-                <div class="micro-label">Top area</div>
-                <strong>${topPlace ? topPlace.label : "—"}</strong>
-              </div>
-            </div>
+  function renderClassifiedsRail(rail, focusPlaceKey) {
+    return `
+      <aside class="panel panel--classifieds">
+        <div class="panel-header panel-header--rail">
+          <div>
+            <div class="micro-label">Dedicated rail</div>
+            <h3>Classifieds</h3>
           </div>
-
-          <div class="atlas-header__map" id="atlas-map-panel">
-            <div class="map-toolbar">
-              <div class="map-toolbar__left">
-                <button class="map-button" data-map-action="zoom-out" type="button">-</button>
-                <button class="map-button" data-map-action="zoom-in" type="button">+</button>
-                <button class="map-button" data-map-action="fit-map" type="button">overview</button>
-                <button class="map-button" data-map-action="toggle-fullscreen" type="button">full map</button>
-              </div>
-              <div class="map-toolbar__right">
-                <span class="dock-pill" data-map-zoom>${Math.round(state.mapScale * 100)}%</span>
-                <span class="dock-pill">${atlasMap.neighborhoods ? atlasMap.neighborhoods.length + " neighborhoods" : atlasMap.paths.length + " polygons"}</span>
-                <span class="dock-pill">${feed.length} visible items</span>
-              </div>
-            </div>
-            <div class="atlas-map-viewport" data-map-viewport>
-              <div class="atlas-map-canvas">${renderMap({ items: feed, focusPlaceKey, atlasMap })}</div>
-            </div>
-          </div>
-        </header>
-
-        <div class="atlas-controls">
-          ${renderHeroBar()}
-          ${renderFiltersPanel(feed, focusPlaceKey, hasPinnedPlace)}
+          <p>Kept out of the main grid so practical circulation stays legible without taking over the whole page.</p>
         </div>
 
-        <main class="atlas-layout">
-          <div class="atlas-main-column">
-            <div class="map-footer">
-              <section class="map-footer__column">
-                <div class="micro-label">Basemap</div>
-                <a href="${atlasBuild.mapSource}" target="_blank" rel="noreferrer">Orleans Parish TIGER/Line faces polygons</a>
-                <p class="map-note">The visible markers and lists below update directly from the same filtered feed.</p>
-              </section>
+        <div class="classifieds-rail">
+          ${rail.sections.length
+            ? rail.sections
+                .map(
+                  (section) => `
+                    <section class="classifieds-block">
+                      <div class="classifieds-block__head">
+                        <span>${section.title}</span>
+                        <strong>${section.items.length}</strong>
+                      </div>
+                      <div class="classifieds-block__list">
+                        ${section.items.map((item) => renderSignalCard(item, focusPlaceKey, { compact: true, showSummary: true, surface: "rail" })).join("")}
+                      </div>
+                    </section>
+                  `
+                )
+                .join("")
+            : `<div class="empty-state">The rail is quiet under the current filter mix.</div>`}
+        </div>
+      </aside>
+    `;
+  }
 
-              <section class="map-footer__column">
-                <div class="micro-label">Activity by area</div>
-                <div class="row-bar-list">${renderRowBars(placePressureRows, { interactive: true, activeValue: focusPlaceKey })}</div>
-              </section>
+  function renderHeaderCopy({ cultureWeight, nowCount, topPlace }) {
+    return `
+      <div class="atlas-header__copy">
+        <div class="micro-label">Signal Atlas / New Orleans</div>
+        <h1>What New Orleans is paying attention to right now.</h1>
+        <p>Signal Atlas brings together neighborhood writing, live music, civic reporting, and practical local circulation in one restrained editorial surface.</p>
+        <div class="headline-strip">
+          <span>built ${buildStamp()}</span>
+          <span>${atlasBuild.inputCount} runtime items</span>
+          <span>${atlasBuild.publicationCount} publications</span>
+          <span>${atlasBuild.familyCount} source families</span>
+        </div>
+        <div class="header-metrics-strip">
+          <div class="metric-compact">
+            <div class="micro-label">View</div>
+            <strong>${currentSliceLabel(state)}</strong>
+          </div>
+          <div class="metric-compact">
+            <div class="micro-label">Culture</div>
+            <strong>${cultureWeight}%</strong>
+          </div>
+          <div class="metric-compact">
+            <div class="micro-label">Now</div>
+            <strong>${nowCount}</strong>
+          </div>
+          <div class="metric-compact">
+            <div class="micro-label">Top area</div>
+            <strong>${topPlace ? topPlace.label : "—"}</strong>
+          </div>
+        </div>
+      </div>
+    `;
+  }
 
-              ${renderLinkedPlace(feed, focusPlaceKey)}
-            </div>
+  function renderHeaderMap({ feed, focusPlaceKey }) {
+    return `
+      <div class="atlas-header__map" id="atlas-map-panel">
+        <div class="map-toolbar">
+          <div class="map-toolbar__left">
+            <button class="map-button" data-map-action="zoom-out" type="button">-</button>
+            <button class="map-button" data-map-action="zoom-in" type="button">+</button>
+            <button class="map-button" data-map-action="fit-map" type="button">overview</button>
+            <button class="map-button" data-map-action="toggle-fullscreen" type="button">full map</button>
+          </div>
+          <div class="map-toolbar__right">
+            <span class="dock-pill" data-map-zoom>${Math.round(state.mapScale * 100)}%</span>
+            <span class="dock-pill">${atlasMap.neighborhoods ? `${atlasMap.neighborhoods.length} neighborhoods` : `${atlasMap.paths.length} polygons`}</span>
+            <span class="dock-pill">${feed.length} visible items</span>
+          </div>
+        </div>
+        <div class="atlas-map-viewport" data-map-viewport>
+          <div class="atlas-map-canvas">${renderMap({ items: feed, focusPlaceKey, atlasMap })}</div>
+        </div>
+      </div>
+    `;
+  }
 
-            <section class="source-grid">
-              ${sectionPanels.map((section) => renderSectionPanel(section, focusPlaceKey)).join("")}
+  function renderHomeLayout({ feed, focusPlaceKey, selected, cards, rail, typeRows, sourceRows }) {
+    const placePressureRows = graph.placePressure({ items: feed });
+
+    return `
+      <main class="atlas-home-view">
+        <section class="atlas-home-stage">
+          <div class="atlas-home-main">
+            ${renderHeaderCopy({
+              cultureWeight: graph.cultureShare(feed),
+              nowCount: feed.filter((item) => windowBucket(item) === "now").length,
+              topPlace: placePressureRows[0],
+            })}
+
+            ${renderSelectedSignal(selected)}
+
+            <section class="panel panel--content-grid">
+              <div class="panel-header">
+                <div>
+                  <div class="micro-label">Main grid</div>
+                  <h2>Sources, events, and curated mixtapes</h2>
+                </div>
+                <p>Everything here stays preview-sized. Mixtapes remain single-square cards that open into a fuller read.</p>
+              </div>
+              <div class="content-grid">
+                ${cards.length ? cards.map((card) => renderGridCard(card, focusPlaceKey)).join("") : `<div class="empty-state">Nothing matches this view. Reset filters to bring the field back.</div>`}
+              </div>
             </section>
           </div>
 
-          <aside class="atlas-side-column">
-            ${renderSelectedSignal(selected)}
+          <div class="atlas-home-rail">
+            ${renderHeaderMap({ feed, focusPlaceKey })}
+            ${renderClassifiedsRail(rail, focusPlaceKey)}
+          </div>
+        </section>
 
-            <article class="panel panel--stream">
-              <div class="panel-header">
+        <section class="atlas-home-bottom">
+          <div class="map-footer">
+            <section class="map-footer__column">
+              <div class="micro-label">Basemap</div>
+              <a href="${atlasBuild.mapSource}" target="_blank" rel="noreferrer">Orleans Parish TIGER/Line faces polygons</a>
+              <p class="map-note">The visible markers, grid, and classifieds rail are all derived from the same filtered runtime.</p>
+            </section>
+
+            <section class="map-footer__column">
+              <div class="micro-label">Activity by area</div>
+              <div class="row-bar-list">${renderRowBars(placePressureRows, { interactive: true, activeValue: focusPlaceKey })}</div>
+            </section>
+
+            ${renderLinkedPlace(feed, focusPlaceKey)}
+          </div>
+
+          ${renderFieldPanel(typeRows, sourceRows)}
+        </section>
+      </main>
+    `;
+  }
+
+  function renderMixtapeDetail(mixtape) {
+    if (!mixtape) {
+      return `
+        <main class="mixtape-page">
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <div class="micro-label">Mixtape detail</div>
+                <h2>Mixtape not found</h2>
+              </div>
+              <p>The requested curated set is missing from the current runtime.</p>
+            </div>
+          </article>
+        </main>
+      `;
+    }
+
+    const placeRows = graph.rowsByField(
+      mixtape.items.map((item) => ({ ...item, placeLabel: graph.placeLabel(item.placeKey) })),
+      "placeLabel"
+    );
+
+    return `
+      <main class="mixtape-page">
+        <section class="panel panel--mixtape-detail">
+          <div class="mixtape-detail__mast">
+            <div>
+              <div class="micro-label">Mixtape</div>
+              <h2>${mixtape.title}</h2>
+            </div>
+            <div class="mixtape-detail__meta">
+              <span>${mixtape.curator}</span>
+              <span>${mixtape.itemCount} items</span>
+              <span>${mixtape.placeCount} places</span>
+              <span>${formatRelativeDate(mixtape.publishedAt)}</span>
+            </div>
+          </div>
+          <p class="mixtape-detail__deck">${mixtape.description}</p>
+          <div class="tag-row">
+            <span>${mixtape.eventCount} events</span>
+            <span>${mixtape.sourceCount} sources</span>
+            <span>${mixtape.leadPlaceLabel}</span>
+            <span>${mixtape.sourceNames.slice(0, 3).join(" / ")}</span>
+          </div>
+        </section>
+
+        <div class="mixtape-detail__layout">
+          <section class="panel panel--content-grid">
+            <div class="panel-header">
+              <div>
+                <div class="micro-label">Curated items</div>
+                <h3>Read the set card by card</h3>
+              </div>
+              <p>${mixtape.id === DRAFT_MIXTAPE_ID ? "This draft can be edited in place." : "These stay as previews here; open individual sources when you need the full original."}</p>
+            </div>
+            <div class="content-grid content-grid--detail">
+              ${mixtape.items.length
+                ? mixtape.items.map((item) => renderSignalCard(item, mixtape.leadPlaceKey, { removable: mixtape.id === DRAFT_MIXTAPE_ID })).join("")
+                : `<div class="empty-state">No items are saved in this mixtape yet.</div>`}
+            </div>
+          </section>
+
+          <aside class="mixtape-detail__side">
+            <article class="panel panel--mixtape-side">
+              <div class="panel-header panel-header--rail">
                 <div>
-                  <div class="micro-label">Live stream</div>
-                  <h3>${lensByKey(state.lens).label} stream</h3>
+                  <div class="micro-label">Place pressure</div>
+                  <h3>Where this set clusters</h3>
                 </div>
-                <p>${feed.length} items are visible in this read, with place, source, and local context carried through.</p>
+                <p>The same place spine remains visible here, but applied to one curated sequence.</p>
               </div>
-              <div class="stream-list">
-                ${
-                  feed.length
-                    ? feed.map((item) => renderStreamItem(item, selected, focusPlaceKey)).join("")
-                    : `<div class="empty-state">Nothing matches this view. Reset filters to bring items back.</div>`
-                }
-              </div>
+              <div class="row-bar-list">${renderRowBars(placeRows)}</div>
             </article>
 
-            <article class="panel panel--field">
-              <div class="panel-header">
+            <article class="panel panel--mixtape-side">
+              <div class="panel-header panel-header--rail">
                 <div>
                   <div class="micro-label">Source mix</div>
-                  <h3>Publications and source types</h3>
+                  <h3>Who is carrying it</h3>
                 </div>
-                <p>These counts update directly from the live feed.</p>
+                <p>${mixtape.id === DRAFT_MIXTAPE_ID ? "The draft remains local to this browser until a real export pipeline exists." : "Curated from the checked-in runtime without introducing a separate backend."}</p>
               </div>
-
-              <div class="field-grid">
-                <section>
-                  <div class="micro-label">Source types</div>
-                  <div class="row-bar-list">${renderRowBars(typeRows)}</div>
-                </section>
-                <section>
-                  <div class="micro-label">Publications</div>
-                  <div class="row-bar-list">${renderRowBars(sourceRows)}</div>
-                </section>
-              </div>
-
               <div class="field-notes">
-                ${typeRows
+                ${mixtape.sourceNames
                   .map(
-                    (row) => `
+                    (source) => `
                       <article>
-                        <span>${row.label}</span>
-                        <p>${TYPE_NOTES[row.value] || "Local source material is being normalized into the same feed."}</p>
+                        <span>${source}</span>
+                        <p>${mixtape.items.filter((item) => item.source === source).length} item${mixtape.items.filter((item) => item.source === source).length === 1 ? "" : "s"} in this set.</p>
                       </article>
                     `
                   )
@@ -577,7 +705,61 @@ export function createRenderer({ root, state, atlasBuild, graph, atlasMap, atlas
               </div>
             </article>
           </aside>
-        </main>
+        </div>
+      </main>
+    `;
+  }
+
+  function render() {
+    const feed = graph.query({ lens: state.lens, filters: state.filters, specs: atlasSpecs, focusPlace: state.focusPlace });
+    const selected = graph.selected({ items: feed, state });
+    const rail = graph.classifiedsRail({ filters: state.filters, specs: atlasSpecs, focusPlace: state.focusPlace });
+    const cards = graph.mainGridCards({
+      lens: state.lens,
+      filters: state.filters,
+      specs: atlasSpecs,
+      focusPlace: state.focusPlace,
+      draftItemIds: state.draftMixtapeItemIds,
+    });
+    const mixtape = state.view === "mixtape" ? graph.mixtapeById(state.mixtapeId, state.draftMixtapeItemIds) : null;
+    const placePressureRows = graph.placePressure({ items: feed });
+    const hasPinnedPlace = Boolean(state.focusPlace || state.selectedId);
+    const focusPlaceKey =
+      state.focusPlace ||
+      (state.selectedId && selected ? selected.placeKey : "") ||
+      (state.view === "mixtape" && mixtape ? mixtape.leadPlaceKey : "") ||
+      placePressureRows[0]?.value ||
+      (selected ? selected.placeKey : "") ||
+      "";
+    const nowCount = feed.filter((item) => windowBucket(item) === "now").length;
+    const sourceRows = graph.rowsByField(feed, "source").slice(0, 6);
+    const typeRows = graph.rowsByField(feed, "type", groupByKey("type").labels);
+    const topPlace = placePressureRows[0];
+    const cultureWeight = graph.cultureShare(feed);
+
+    root.innerHTML = `
+      <div class="atlas-app ${state.view === "mixtape" ? "atlas-app--mixtape" : ""}">
+        ${state.view === "mixtape"
+          ? `
+              <header class="atlas-header">
+                ${renderHeaderCopy({ cultureWeight, nowCount, topPlace })}
+                ${renderHeaderMap({ feed, focusPlaceKey })}
+              </header>
+
+              <div class="atlas-controls">
+                ${renderPageBar(mixtape)}
+              </div>
+
+              ${renderMixtapeDetail(mixtape)}
+            `
+          : `
+              ${renderHomeLayout({ feed, focusPlaceKey, selected, cards, rail, typeRows, sourceRows })}
+
+              <div class="atlas-controls atlas-controls--bottom">
+                ${renderHeroBar()}
+                ${renderFiltersPanel(feed, focusPlaceKey, hasPinnedPlace)}
+              </div>
+            `}
       </div>
     `;
 

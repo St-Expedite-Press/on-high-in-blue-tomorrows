@@ -3,9 +3,18 @@ import { createAtlasGraph } from "./src/atlas-graph.js";
 import { createMapController } from "./src/ui/map.js";
 import { createRenderer } from "./src/ui/render.js";
 import { LENS_SPECS } from "./src/schema/lens-specs.js";
-import { createAppState, reactionStateKey, resetFilters, syncUrl } from "./src/ui/state.js";
+import {
+  addToDraftMixtape,
+  closeMixtape,
+  createAppState,
+  openMixtape,
+  reactionStateKey,
+  removeFromDraftMixtape,
+  resetFilters,
+  syncUrl,
+} from "./src/ui/state.js";
 
-const graph = createAtlasGraph({ atlasFeed, atlasMap });
+const graph = createAtlasGraph({ atlasBuild, atlasFeed, atlasMap });
 
 const root = document.getElementById("app");
 const state = createAppState(window.location.search);
@@ -33,6 +42,9 @@ function handleRootClick(event) {
       state.lens = nextLens;
       state.selectedId = "";
       state.focusPlace = "";
+      if (state.view === "mixtape") {
+        closeMixtape(state);
+      }
       syncUrl(state);
       render();
     }
@@ -78,6 +90,38 @@ function handleRootClick(event) {
     state.selectedId = "";
     state.focusPlace = "";
     render();
+    return;
+  }
+
+  const closeMixtapeButton = event.target.closest("[data-close-mixtape]");
+  if (closeMixtapeButton) {
+    closeMixtape(state);
+    syncUrl(state);
+    render();
+    return;
+  }
+
+  const openMixtapeButton = event.target.closest("[data-open-mixtape]");
+  if (openMixtapeButton) {
+    openMixtape(state, openMixtapeButton.dataset.openMixtape);
+    syncUrl(state);
+    render();
+    return;
+  }
+
+  const addToMixtapeButton = event.target.closest("[data-add-to-mixtape]");
+  if (addToMixtapeButton) {
+    if (addToDraftMixtape(state, addToMixtapeButton.dataset.addToMixtape)) {
+      render();
+    }
+    return;
+  }
+
+  const removeFromMixtapeButton = event.target.closest("[data-remove-from-mixtape]");
+  if (removeFromMixtapeButton) {
+    if (removeFromDraftMixtape(state, removeFromMixtapeButton.dataset.removeFromMixtape)) {
+      render();
+    }
     return;
   }
 

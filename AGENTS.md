@@ -22,6 +22,8 @@ The app is still static-first and export-driven.
 
 - `signal-atlas-data.js` is the checked-in runtime truth today.
 - `app.js` is a thin bootstrap and event-wiring layer. Keep new UI logic in focused modules under `src/ui/`.
+- `src/atlas-mixtapes.js` holds curated and draft Mixtape definitions that bind Sources and Events into one user-facing set model.
+- `src/ui/render.js` now owns the mixed preview grid, the dedicated Classifieds rail, and the URL-backed Mixtape detail page.
 - `src/schema/atlas-taxonomy.js` is the current home for controlled taxonomy and schema constants.
 - `server.js` remains a lightweight static server for Replit and local preview.
 - `README.md` carries the repo diagrams in GitHub-rendered Mermaid blocks. Keep those diagrams documentation-only.

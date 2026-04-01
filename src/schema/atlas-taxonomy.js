@@ -1,37 +1,33 @@
-// Primary places — have map markers and appear in lens section filters.
-// Secondary places — GNOCDC canonical neighborhoods with polygon data; no dedicated marker dot.
-// Both sets use the same placeKey contract: skos:notation in the ontology → placeKey in the feed.
+// Primary places have map markers and appear in lens section filters.
+// Secondary places are GNOCDC canonical neighborhoods with polygon data only.
 export const PLACE_CODES = {
-  // Primary (marker + polygon)
-  bywater:              "BYW",
-  marigny:              "MRG",
-  "st-claude":          "STC",
-  frenchman:            "FRN",
-  cbd:                  "CBD",
-  warehouse:            "WHS",
-  riverfront:           "RVR",
-  citywide:             "CTY",
-  // Secondary (polygon only — GNOCDC canonical neighborhoods)
-  "french-quarter":     "FRQ",
-  "treme-lafitte":      "TRE",
-  "mid-city":           "MID",
-  "uptown":             "UPT",
-  "garden-district":    "GDN",
+  bywater: "BYW",
+  marigny: "MRG",
+  "st-claude": "STC",
+  frenchman: "FRN",
+  cbd: "CBD",
+  warehouse: "WHS",
+  riverfront: "RVR",
+  citywide: "CTY",
+  "french-quarter": "FRQ",
+  "treme-lafitte": "TRE",
+  "mid-city": "MID",
+  uptown: "UPT",
+  "garden-district": "GDN",
   "lower-garden-district": "LGD",
-  "lower-ninth-ward":   "L9W",
-  "irish-channel":      "ICH",
+  "lower-ninth-ward": "L9W",
+  "irish-channel": "ICH",
 };
 
-// Three first-class item types derived from the event graph.
-// Source and Listing will eventually be backed by graph node types;
-// for now they are projection-layer constructs.
 export const ITEM_TYPES = {
-  event:   { label: "Event" },
-  source:  { label: "Source" },
+  event: { label: "Event" },
+  source: { label: "Source" },
   listing: { label: "Listing" },
+  mixtape: { label: "Mixtape" },
 };
 
-// Maps source family to item type. Per-source overrides live in the projection layer.
+export const FILTERABLE_ITEM_TYPES = ["event", "source", "listing"];
+
 export const SOURCE_TYPE_MAP = {
   livewire: "event",
   substack: "source",
@@ -40,15 +36,15 @@ export const SOURCE_TYPE_MAP = {
 };
 
 export const WINDOW_TAXONOMY = {
-  all:   { label: "All" },
-  now:   { label: "Now" },
+  all: { label: "All" },
+  now: { label: "Now" },
   later: { label: "Later" },
 };
 
 export const RUNTIME_WINDOW_BUCKETS = {
-  live:    "now",
-  "72h":   "now",
-  week:    "later",
+  live: "now",
+  "72h": "now",
+  week: "later",
   archive: "later",
 };
 
@@ -73,20 +69,20 @@ export const HERO_LENSES = [
 ];
 
 export const REACTION_TYPES = [
-  { key: "track",  label: "Track" },
-  { key: "go",     label: "Go" },
-  { key: "alert",  label: "Heads-up" },
+  { key: "track", label: "Track" },
+  { key: "go", label: "Go" },
+  { key: "alert", label: "Heads-up" },
   { key: "useful", label: "Useful" },
   { key: "verify", label: "Verify" },
 ];
 
-// Graph entity types that items can reference via refs[].
-export const GRAPH_ENTITY_TYPES = ["event", "venue", "agent", "place", "source", "listing"];
+export const GRAPH_ENTITY_TYPES = ["event", "venue", "agent", "place", "source", "listing", "mixtape"];
 
 export const TYPE_NOTES = {
-  event:   "Things happening at a place and time — performances, gatherings, openings.",
-  source:  "Articles, newsletters, and reporting that cover or reference local events and places.",
-  listing: "Standing offers — jobs, services, rentals, and practical asks.",
+  event: "Things happening at a place and time: performances, gatherings, openings.",
+  source: "Articles, newsletters, and reporting that cover or reference local events and places.",
+  listing: "Standing offers: jobs, services, rentals, and practical asks.",
+  mixtape: "Curated sets that bind sources and events into one deliberate editorial sequence.",
 };
 
 export const MAP_CONFIG = {
@@ -106,16 +102,20 @@ export const FILTER_GROUPS = [
     field: "window",
     label: "When",
     options: Object.keys(WINDOW_TAXONOMY),
-    labels: Object.fromEntries(Object.entries(WINDOW_TAXONOMY).map(([k, v]) => [k, v.label])),
+    labels: Object.fromEntries(Object.entries(WINDOW_TAXONOMY).map(([key, value]) => [key, value.label])),
   },
   {
     key: "type",
     field: "type",
     label: "Type",
-    options: ["all", ...Object.keys(ITEM_TYPES)],
+    options: ["all", ...FILTERABLE_ITEM_TYPES],
     labels: {
       all: "All",
-      ...Object.fromEntries(Object.entries(ITEM_TYPES).map(([k, v]) => [k, v.label])),
+      ...Object.fromEntries(
+        Object.entries(ITEM_TYPES)
+          .filter(([key]) => FILTERABLE_ITEM_TYPES.includes(key))
+          .map(([key, value]) => [key, value.label])
+      ),
     },
   },
 ];
