@@ -3,7 +3,6 @@ node_modules/
 .playwright-cli/
 output/
 signal-atlas-replit.zip
-MEMORY.md
 
 # Local agent / editor artifacts
 .cline/
