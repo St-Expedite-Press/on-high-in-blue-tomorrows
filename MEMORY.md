@@ -40,3 +40,15 @@ standard, project MEMORY is committed.
   Moved entity taxonomy out of AGENTS into ONTOLOGY, workflow steps into
   PROCESSES, and V2 direction into PHASE-PLAN. Flipped MEMORY from local-only to
   committed per the standard. Flavor: front-end + data.
+- **2026-07-12** — Mixtape export shipped, closing the app's own noted gap
+  ("draft remains local... until a real export pipeline exists"): new
+  `src/ui/export.js` (pure `buildMixtapeCardDocument` + `downloadMixtapeCard`,
+  zero deps), an export button on the mixtape detail page (reuses the
+  `inline-action` class, no new CSS), one delegated branch in `app.js`. Exports
+  conform to the card-commons CardDocument v0.1 schema (`mixtape_card` kind),
+  verified by ajv on the card-commons side — the Frenchmen After Dark export is
+  now that repo's valid fixture. Ran `npm run smoke`: green, including a new
+  download assertion (seven required keys, `kind`, non-empty
+  tracklist/summary); first-ever smoke run on this machine was green at
+  baseline. Risk left open: export carries per-item snapshots, so if feed item
+  shapes change, exported cards drift from the fixture until re-exported.

@@ -689,7 +689,7 @@ export function createRenderer({ root, state, atlasBuild, graph, atlasMap, atlas
                   <div class="micro-label">Source mix</div>
                   <h3>Who is carrying it</h3>
                 </div>
-                <p>${mixtape.id === DRAFT_MIXTAPE_ID ? "The draft remains local to this browser until a real export pipeline exists." : "Curated from the checked-in runtime without introducing a separate backend."}</p>
+                <p>${mixtape.id === DRAFT_MIXTAPE_ID ? "This draft stays in your browser. Export it as a portable card (JSON) with the control below." : "Curated from the checked-in runtime. Export this set as a portable card (JSON) with the control below."}</p>
               </div>
               <div class="field-notes">
                 ${mixtape.sourceNames
@@ -703,6 +703,7 @@ export function createRenderer({ root, state, atlasBuild, graph, atlasMap, atlas
                   )
                   .join("")}
               </div>
+              <button class="inline-action" type="button" data-export-mixtape="${mixtape.id}">Export as card (JSON)</button>
             </article>
           </aside>
         </div>

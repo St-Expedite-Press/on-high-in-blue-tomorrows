@@ -2,6 +2,7 @@ import { atlasBuild, atlasFeed, atlasMap } from "./signal-atlas-data.js";
 import { createAtlasGraph } from "./src/atlas-graph.js";
 import { createMapController } from "./src/ui/map.js";
 import { createRenderer } from "./src/ui/render.js";
+import { downloadMixtapeCard } from "./src/ui/export.js";
 import { LENS_SPECS } from "./src/schema/lens-specs.js";
 import {
   addToDraftMixtape,
@@ -106,6 +107,15 @@ function handleRootClick(event) {
     openMixtape(state, openMixtapeButton.dataset.openMixtape);
     syncUrl(state);
     render();
+    return;
+  }
+
+  const exportMixtapeButton = event.target.closest("[data-export-mixtape]");
+  if (exportMixtapeButton) {
+    const mixtape = graph.mixtapeById(exportMixtapeButton.dataset.exportMixtape, state.draftMixtapeItemIds);
+    if (mixtape) {
+      downloadMixtapeCard(mixtape);
+    }
     return;
   }
 
