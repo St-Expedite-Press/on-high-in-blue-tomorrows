@@ -112,8 +112,16 @@ export function createRenderer({ root, state, atlasBuild, graph, atlasMap, atlas
     `;
   }
 
+  // The runtime export carries placeKey but not a resolved place name, so the
+  // label has to come from the map markers. Reading item.place directly put a
+  // literal "undefined" in the grid and the focus panel for every source.
+  function placeLabelFor(placeKey) {
+    const marker = placeKey ? atlasMap.markers[placeKey] : null;
+    return marker ? marker.label : "New Orleans";
+  }
+
   function itemPlaceLabel(item) {
-    return item.type === "event" && item.venue ? item.venue : item.place;
+    return item.type === "event" && item.venue ? item.venue : placeLabelFor(item.placeKey);
   }
 
   function itemTimeDisplay(item) {
@@ -426,7 +434,7 @@ export function createRenderer({ root, state, atlasBuild, graph, atlasMap, atlas
         </div>
         ${renderReactionRow(signal, "reaction-row--selected")}
         <div class="selected-actions">
-          <button class="inline-action" data-place-focus="${signal.placeKey}" type="button">Show ${signal.place} on the map</button>
+          <button class="inline-action" data-place-focus="${signal.placeKey}" type="button">Show ${placeLabelFor(signal.placeKey)} on the map</button>
           ${(type === "event" || type === "source")
             ? `<button class="inline-action" data-add-to-mixtape="${signal.id}" type="button">${addButtonLabel(signal)}</button>`
             : ""}

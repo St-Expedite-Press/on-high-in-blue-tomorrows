@@ -162,7 +162,47 @@ export function renderMap({ items, focusPlaceKey, atlasMap }) {
         })
         .join("");
 
+  const TAG_HEIGHT = 16;
+
+  // .atlas-map__marker-label is text-anchor: middle, so the label's x must be
+  // the centre of its pill. The old markup anchored it near the pill's left
+  // edge, which drew every label roughly half its own width too far left.
+
+  // Every label used to sit at a fixed marker.x + 10 / marker.y + 10. The
+  // downtown places (citywide, cbd, riverfront, frenchman) sit within a few
+  // pixels of each other, so their tags stacked into one unreadable black bar.
+  // Place each label in the first candidate slot that does not collide with an
+  // already-placed one, preferring the original position.
+  function placeTag(marker, tagWidth, taken) {
+    const candidates = [];
+    for (let step = 0; step < 4; step += 1) {
+      const drop = step * (TAG_HEIGHT + 3);
+      candidates.push({ x: marker.x + 10, y: marker.y + 10 + drop });
+      candidates.push({ x: marker.x - 10 - tagWidth, y: marker.y + 10 + drop });
+      candidates.push({ x: marker.x + 10, y: marker.y - 26 - drop });
+      candidates.push({ x: marker.x - 10 - tagWidth, y: marker.y - 26 - drop });
+    }
+
+    const overlaps = (a, b) =>
+      a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+
+    for (const candidate of candidates) {
+      const box = { x: candidate.x, y: candidate.y, width: tagWidth, height: TAG_HEIGHT };
+      if (!taken.some((placed) => overlaps(box, placed))) {
+        taken.push(box);
+        return box;
+      }
+    }
+
+    const fallback = { x: marker.x + 10, y: marker.y + 10, width: tagWidth, height: TAG_HEIGHT };
+    taken.push(fallback);
+    return fallback;
+  }
+
+  const placedTags = [];
   const markerMarkup = Object.keys(atlasMap.markers)
+    // Densest places claim their preferred slot first; quieter ones give way.
+    .sort((left, right) => (markerCounts.get(right) || 0) - (markerCounts.get(left) || 0))
     .map((key) => {
       const marker = atlasMap.markers[key];
       const count = markerCounts.get(key) || 0;
@@ -173,6 +213,7 @@ export function renderMap({ items, focusPlaceKey, atlasMap }) {
       const tagText = `${code} ${marker.label}`;
       const tagWidth = Math.max(46, tagText.length * 6.2 + 18);
       const ringRadius = count ? 14 + Math.min(count, 4) * 2.2 : 11;
+      const tag = showLabel ? placeTag(marker, tagWidth, placedTags) : null;
 
       return `
         <g class="atlas-map__marker ${markerClass}" data-place-focus="${key}" tabindex="0">
@@ -187,10 +228,10 @@ export function renderMap({ items, focusPlaceKey, atlasMap }) {
               : ""
           }
           ${
-            showLabel
+            tag
               ? `
-                <rect class="atlas-map__marker-tag" x="${marker.x + 10}" y="${marker.y + 10}" width="${tagWidth}" height="16" rx="8"></rect>
-                <text class="atlas-map__marker-label" x="${marker.x + 18}" y="${marker.y + 21}">${tagText}</text>
+                <rect class="atlas-map__marker-tag" x="${tag.x}" y="${tag.y}" width="${tagWidth}" height="${TAG_HEIGHT}" rx="8"></rect>
+                <text class="atlas-map__marker-label" x="${tag.x + tagWidth / 2}" y="${tag.y + 11}">${tagText}</text>
               `
               : ""
           }
